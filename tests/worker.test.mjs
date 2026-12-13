@@ -69,7 +69,7 @@ function send(type, data = {}, sender = github) {
 beforeEach(async () => {
   storage = { endpoint };
   alarms = new Map();
-  badge = { text: "ON", icon: idleIcon, title: "Forge Time Tracking" };
+  badge = { text: "ON", icon: idleIcon, title: "The Corner Factory: Time Tracking" };
   signals = {};
   grants = new Set([sitePermission(endpoint)]);
   state = { actorId: "employee", projects: [{ id: "p", name: "Site" }], running: null };

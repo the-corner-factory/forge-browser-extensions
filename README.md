@@ -8,7 +8,7 @@ Pin the Corner **C** to see a green dot in the icon’s upper-right corner while
 
 ### Install and connect
 
-1. Install Forge Time Tracking in Chrome. For local development, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the [time-tracking](./time-tracking) folder.
+1. Install The Corner Factory: Time Tracking in Chrome. For local development, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the [time-tracking](./time-tracking) folder.
 2. In the same browser profile, sign in to your Forge site, open **Time Tracking**, and click **Connect browser extension**.
 3. The extension shows the requesting site's address. Check it, click **Connect**, then allow access to that site if Chrome asks. When the extension confirms the connection, choose **Return to Forge**. Reload any GitHub issue that was already open when you installed the extension.
 

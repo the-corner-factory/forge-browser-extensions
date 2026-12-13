@@ -1,6 +1,6 @@
-# Forge Time Tracking privacy policy
+# The Corner Factory: Time Tracking privacy policy
 
-The Corner Factory SA provides the Forge Time Tracking browser extension. You choose the Forge server that receives your time entries.
+The Corner Factory SA provides The Corner Factory: Time Tracking browser extension. You choose the Forge server that receives your time entries.
 
 ## Data used to track time
 

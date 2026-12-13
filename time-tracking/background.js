@@ -148,7 +148,7 @@ function showIndicator(running, status = running ? "Timer running" : "Timer stop
   iconUpdate = iconUpdate.catch(() => {}).then(() => Promise.all([
     chrome.action.setIcon({ path: running ? runningIcon : idleIcon }),
     chrome.action.setBadgeText({ text: "" }),
-    chrome.action.setTitle({ title: status ? "Forge Time Tracking — " + status : "Forge Time Tracking" }),
+    chrome.action.setTitle({ title: status ? "The Corner Factory: Time Tracking — " + status : "The Corner Factory: Time Tracking" }),
   ]));
   return iconUpdate;
 }

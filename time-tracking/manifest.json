@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Forge Time Tracking",
+  "name": "The Corner Factory: Time Tracking",
   "version": "0.0.0.2",
   "version_name": "0.0.1-rc.1",
   "description": "Track time and sync it with your own software",
@@ -10,7 +10,7 @@
     "48": "icons/corner-48.png", "128": "icons/corner-128.png"
   },
   "action": {
-    "default_popup": "popup.html", "default_title": "Forge Time Tracking",
+    "default_popup": "popup.html", "default_title": "The Corner Factory: Time Tracking",
     "default_icon": { "16": "icons/corner-16.png", "32": "icons/corner-32.png" }
   },
   "externally_connectable": {

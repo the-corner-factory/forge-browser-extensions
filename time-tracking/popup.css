@@ -19,6 +19,7 @@ header { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 1.2rem; font-weight: 650; letter-spacing: -.025em; }
 h2 { font-size: 1rem; margin: 16px 0 8px; font-weight: 650; }
+.connection-page h2 { font-size: 1.6rem; line-height: 1.2; }
 .hint, #status { color: var(--muted); }
 label { display: block; margin: 10px 0 3px; font-weight: 550; }
 label .hint { font-weight: 400; }
