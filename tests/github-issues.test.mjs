@@ -4,7 +4,8 @@ import test from "node:test";
 import vm from "node:vm";
 
 const context = vm.createContext({});
-vm.runInContext(await readFile(new URL("../time-tracking/github.js", import.meta.url), "utf8"), context);
+const source = await readFile(new URL("../time-tracking/github.js", import.meta.url), "utf8");
+vm.runInContext(source, context);
 
 // GitHub puts the displayed number next to its title. Projects uses an issue link.
 function fixture({ number = "42", name = "Improve search", href, repository } = {}) {
@@ -86,4 +87,47 @@ test("creating a project requires confirmation naming the new project, issue and
   state.canCreateProject = false;
   assert.equal(context.confirmedIssueMutation(current, state), null);
   assert.equal(prompts.length, 3);
+});
+
+test("Retry timer reloads issue state without starting a timer", async () => {
+  const { page } = fixture();
+  const nodes = { img: {}, span: {}, strong: {} };
+  const button = {
+    querySelector: selector => nodes[selector],
+    setAttribute(name, value) { this[name] = value; },
+    addEventListener(name, handler) { this[name] = handler; },
+  };
+  const status = {};
+  const shadow = { querySelector: selector => selector === "button" ? button : status };
+  const sidebar = { append() {} };
+  const requests = [];
+  const runtime = {
+    getURL: path => path,
+    async sendMessage({ type }) {
+      requests.push(type);
+      return requests.length === 1 ? { ok: false, transient: true, error: "Unavailable" }
+        : { ok: true, projects: [], projectId: "1" };
+    },
+  };
+  const ui = vm.createContext({
+    URL, location: { href: "https://github.com/acme/app/issues/42" },
+    document: {
+      createElement: () => ({ attachShadow: () => shadow }),
+      querySelector: selector => selector.includes("sidebar") ? sidebar : page.querySelector(selector),
+      addEventListener() {},
+    },
+    window: { addEventListener() {} },
+    chrome: { runtime, storage: { onChanged: { addListener() {} } } },
+    MutationObserver: class { observe() {} },
+  });
+  vm.runInContext(source, ui);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(button.disabled, false);
+  assert.equal(nodes.span.textContent, "↻");
+  assert.equal(nodes.strong.textContent, "Retry timer");
+  assert.equal(button["aria-label"], "Retry timer in Forge");
+  assert.equal(button.title, "Unavailable");
+  await button.click({ isTrusted: true });
+  assert.deepEqual(requests, ["state", "state"]);
+  assert.equal(nodes.strong.textContent, "Start timer");
 });

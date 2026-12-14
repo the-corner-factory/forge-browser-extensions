@@ -80,14 +80,14 @@ function mountIssueTimer() {
       button:disabled, [role="status"] { color: var(--fgColor-muted, GrayText); }
       :focus-visible { outline: 2px solid var(--focus-outlineColor, Highlight); outline-offset: 2px; }
       [role="status"] { flex-basis: 100%; overflow-wrap: anywhere; }
-      [hidden], [role="status"]:empty { display: none; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      [role="status"]:empty { display: none; }
     </style>
     <section aria-label="Forge time tracking">
       <button class="timer-action" type="button" aria-label="Start timer in Forge"><img alt="" width="16" height="16"><span aria-hidden="true"></span> <strong></strong></button>
       <span role="status" aria-live="polite"></span>
-      <button type="button" hidden>Retry</button>
     </section>`;
-  const [action, retry] = shadow.querySelectorAll("button");
+  const action = shadow.querySelector("button");
   action.querySelector("img").src = chrome.runtime.getURL("icons/corner-32.png");
   const symbol = action.querySelector("span");
   const caption = action.querySelector("strong");
@@ -97,27 +97,28 @@ function mountIssueTimer() {
   let request = 0;
   let writing = false;
   let loading = false;
-  let stale = false;
+  let retry = false;
   let frame = 0;
 
   function render(message = "", failed = false) {
-    const verb = actionFor(state?.running, issue?.key);
-    symbol.textContent = verb === "Stop" ? "■" : "▶";
+    const timerAction = actionFor(state?.running, issue?.key);
+    const needsMatch = !!state && timerAction !== "Stop" && !state.projectId && !state.canCreateProject;
+    retry = failed || needsMatch;
+    const verb = retry ? "Retry" : timerAction;
+    symbol.textContent = retry ? "↻" : verb === "Stop" ? "■" : "▶";
     caption.textContent = verb + " timer";
     action.setAttribute("aria-label", verb + " timer in Forge");
-    const needsMatch = !!state && verb !== "Stop" && !state.projectId && !state.canCreateProject;
     const targetId = verb === "Stop" ? state?.running?.projectId : state?.projectId;
     const target = state?.projects.find(project => project.id === targetId);
-    action.title = target ? `${verb} timer in ${target.name}` : "";
-    action.disabled = !state || writing || loading || stale || needsMatch;
+    action.title = failed ? message : target ? `${verb} timer in ${target.name}` : "";
+    action.disabled = writing || loading || (!state && !retry);
     action.setAttribute("aria-busy", String(writing || loading));
-    retry.hidden = !failed && (!needsMatch || loading || writing);
+    status.className = failed ? "visually-hidden" : "";
     status.textContent = message || (needsMatch ? state.projectMatchError : "");
   }
 
   function reset() {
     state = null;
-    stale = false;
     loading = false;
   }
 
@@ -136,13 +137,11 @@ function mountIssueTimer() {
       }
       state = result;
       loading = false;
-      stale = false;
       render(message);
     } catch (error) {
       if (revision !== request) return;
       loading = false;
-      if (error.transient) stale = true;
-      else reset();
+      if (!error.transient) reset();
       render(error.message || "Unable to load the Forge timer. Check the extension settings.", true);
     }
   }
@@ -175,16 +174,14 @@ function mountIssueTimer() {
     if (!frame) frame = requestAnimationFrame(sync);
   }
 
-  retry.addEventListener("click", event => {
-    if (event.isTrusted) void refresh();
-  });
   action.addEventListener("click", async event => {
-    if (!event.isTrusted || action.disabled || !state || writing || !issue) return;
+    if (!event.isTrusted || action.disabled || writing || !issue) return;
     const visible = currentIssue();
     if (visible?.key.toLowerCase() !== issue.key.toLowerCase()) {
       sync();
       return;
     }
+    if (retry) return refresh();
     const mutation = confirmedIssueMutation(visible, state);
     if (!mutation) return;
     writing = true;
