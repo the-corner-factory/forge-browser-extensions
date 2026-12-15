@@ -89,17 +89,22 @@ test("creating a project requires confirmation naming the new project, issue and
   assert.equal(prompts.length, 3);
 });
 
-test("Retry timer reloads issue state without starting a timer", async () => {
+test("one timer replaces legacy controls and retries without starting a timer", async () => {
   const { page } = fixture();
-  const nodes = { img: {}, span: {}, strong: {} };
-  const button = {
-    querySelector: selector => nodes[selector],
-    setAttribute(name, value) { this[name] = value; },
-    addEventListener(name, handler) { this[name] = handler; },
-  };
-  const status = {};
-  const shadow = { querySelector: selector => selector === "button" ? button : status };
-  const sidebar = { append() {} };
+  function createElement() {
+    const nodes = { span: {}, strong: {} };
+    const button = {
+      querySelector: selector => nodes[selector],
+      setAttribute(name, value) { this[name] = value; },
+      addEventListener(name, handler) { this[name] = handler; },
+    };
+    const status = {};
+    const shadow = { querySelector: selector => selector === "button" ? button : status };
+    return { button, nodes, attachShadow: () => shadow };
+  }
+  const legacy = { id: "forge-github-timer", style: {} };
+  const hosts = [legacy];
+  const sidebar = { append(host) { hosts.push(host); host.parentElement = this; } };
   const requests = [];
   const runtime = {
     getURL: path => path,
@@ -112,7 +117,9 @@ test("Retry timer reloads issue state without starting a timer", async () => {
   const ui = vm.createContext({
     URL, location: { href: "https://github.com/acme/app/issues/42" },
     document: {
-      createElement: () => ({ attachShadow: () => shadow }),
+      createElement,
+      getElementById: id => hosts.find(host => host.id === id),
+      querySelectorAll: selector => hosts.filter(host => "#" + host.id === selector),
       querySelector: selector => selector.includes("sidebar") ? sidebar : page.querySelector(selector),
       addEventListener() {},
     },
@@ -121,7 +128,13 @@ test("Retry timer reloads issue state without starting a timer", async () => {
     MutationObserver: class { observe() {} },
   });
   vm.runInContext(source, ui);
+  // Store and unpacked installations run in separate worlds sharing the same DOM.
+  vm.runInNewContext(source, { ...ui });
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(legacy.style.display, "none");
+  assert.equal(hosts.length, 2);
+  assert.deepEqual(requests, ["state"]);
+  const { button, nodes } = hosts[1];
   assert.equal(button.disabled, false);
   assert.equal(nodes.span.textContent, "↻");
   assert.equal(nodes.strong.textContent, "Retry timer");

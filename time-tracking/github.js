@@ -68,11 +68,11 @@ function confirmedIssueMutation(issue, state) {
 
 function mountIssueTimer() {
   const host = document.createElement("div");
-  host.id = "forge-github-timer";
+  host.id = "forge-issue-timer";
   const shadow = host.attachShadow({ mode: "closed" });
   shadow.innerHTML = `
     <style>
-      :host { display: block; margin: .5rem 0; }
+      :host { display: block; width: 100%; margin: .5rem 0; }
       section { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font: 13px/1.45 system-ui, sans-serif; color: var(--fgColor-default, CanvasText); }
       button { font: inherit; color: inherit; background: var(--button-default-bgColor-rest, ButtonFace); border: 1px solid var(--borderColor-default, GrayText); border-radius: 6px; min-height: 28px; padding: 2px 8px; max-width: 100%; }
       button:enabled { cursor: pointer; }
@@ -84,11 +84,10 @@ function mountIssueTimer() {
       [role="status"]:empty { display: none; }
     </style>
     <section aria-label="Forge time tracking">
-      <button class="timer-action" type="button" aria-label="Start timer in Forge"><img alt="" width="16" height="16"><span aria-hidden="true"></span> <strong></strong></button>
+      <button class="timer-action" type="button" aria-label="Start timer in Forge"><img src="${chrome.runtime.getURL("icons/corner-32.png")}" alt="" width="16" height="16"><span aria-hidden="true"></span> <strong></strong></button>
       <span role="status" aria-live="polite"></span>
     </section>`;
   const action = shadow.querySelector("button");
-  action.querySelector("img").src = chrome.runtime.getURL("icons/corner-32.png");
   const symbol = action.querySelector("span");
   const caption = action.querySelector("strong");
   const status = shadow.querySelector('[role="status"]');
@@ -152,6 +151,9 @@ function mountIssueTimer() {
 
   function sync() {
     frame = 0;
+    // The store and unpacked extensions share the page, but not their JS contexts.
+    const mounted = document.getElementById(host.id);
+    if (mounted && mounted !== host) return;
     const next = currentIssue();
     const changed = issue?.key.toLowerCase() !== next?.key.toLowerCase();
     issue = next;
@@ -164,9 +166,18 @@ function mountIssueTimer() {
       host.remove();
       return;
     }
+    // Older scripts reinsert removed controls. Leave their hosts in place and
+    // let them keep the slot immediately after the heading when there is no sidebar.
+    for (const timer of document.querySelectorAll("#forge-github-timer")) {
+      if (timer.style.display !== "none") timer.style.display = "none";
+    }
     const sidebar = issue.scope.querySelector('[data-testid="sidebar-assignees-section"]');
     if (sidebar && host.parentElement !== sidebar) sidebar.append(host);
-    if (!sidebar && host.previousElementSibling !== issue.heading) issue.heading.after(host);
+    if (!sidebar) {
+      let anchor = issue.heading;
+      while (anchor.nextElementSibling?.id === "forge-github-timer") anchor = anchor.nextElementSibling;
+      if (host.previousElementSibling !== anchor) anchor.after(host);
+    }
     if (changed) void refresh();
   }
 
