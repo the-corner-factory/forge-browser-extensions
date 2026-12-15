@@ -35,7 +35,7 @@ button {
 }
 button:enabled:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
 .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.primary:enabled:hover { background: color-mix(in srgb, var(--accent) 90%, var(--surface)); }
+.primary:enabled:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 90%, var(--surface)); }
 .quiet { border-color: transparent; }
 .danger { color: light-dark(#af2725, #ffaaa5); }
 .danger:enabled:focus-visible { outline-color: currentColor; }
