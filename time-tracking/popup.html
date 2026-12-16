@@ -38,6 +38,7 @@
       </form>
 
       <section id="workspace" aria-busy="true" hidden>
+        <div id="legacy-workspace">
         <section aria-labelledby="current-heading" class="current-section">
           <h2 id="current-heading">Current timer</h2>
           <div class="current-row">
@@ -72,6 +73,24 @@
             <button id="confirm" class="primary" type="button">Switch timers</button>
             <button id="keep" type="button">Keep current timer</button>
           </div>
+        </section>
+        </div>
+        <section id="inline-workspace" hidden aria-label="Time tracking">
+          <div class="current-row"><h2 id="inline-heading">Timer</h2><output id="inline-clock" aria-label="Elapsed time">00:00:00</output></div>
+          <form id="inline-entry">
+            <label for="inline-task">Task <span class="hint">(optional)</span></label>
+            <input id="inline-task" maxlength="250" autocomplete="off" placeholder="What are you working on?">
+            <label for="inline-project">Project</label><select id="inline-project"><option value="">No project</option></select>
+            <div id="inline-categories"><details><summary>Categories <span id="inline-category-count"></span></summary><div id="inline-category-options"></div></details></div>
+            <label class="check"><input id="inline-billable" type="checkbox">Billable</label>
+            <div class="actions"><button id="inline-toggle" type="button" class="primary">Start timer</button><button id="inline-pause" type="button" hidden>Pause</button><button id="inline-delete" type="button" class="quiet danger" hidden>Delete</button><button id="inline-save" type="submit" hidden>Save</button></div>
+          </form>
+          <div id="inline-recovery" hidden><p>Recovered draft. Review before saving.</p><div class="actions"><button id="inline-restore" type="button">Save changes</button><button id="inline-discard" type="button">Discard draft</button></div></div>
+          <div id="inline-create-project" hidden><label for="inline-project-name">Create project</label><div class="create-row"><input id="inline-project-name" maxlength="250" autocomplete="off"><button id="inline-project-create" type="button">Create</button></div></div>
+          <div id="inline-create-category" hidden><label for="inline-category-name">Create category</label><div class="create-row"><input id="inline-category-name" maxlength="250" autocomplete="off"><button id="inline-category-create" type="button">Create</button></div></div>
+          <section id="inline-delete-review" hidden><p>Delete this entry and discard its tracked time?</p><div class="actions"><button id="inline-delete-confirm" type="button" class="danger">Delete entry</button><button id="inline-delete-cancel" type="button">Cancel</button></div></section>
+          <p id="inline-status" role="status"></p><button id="inline-retry" type="button" hidden>Retry</button>
+          <a id="inline-open-site" target="_blank" rel="noopener noreferrer">Timesheet and reports</a>
         </section>
       </section>
 

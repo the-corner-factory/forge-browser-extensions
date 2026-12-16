@@ -1,3 +1,4 @@
+import { validDraft, validFields, draftKey } from "./drafts.js";
 import { endpointUrl, sitePermission } from "./site.js";
 
 const defaultPath = "/api/extensions/time-tracking";
@@ -69,20 +70,37 @@ async function request(endpoint, body) {
 }
 
 async function readState(endpoint) {
-  const state = await request(endpoint, { action: "state" });
+  let state;
+  try { state = await request(endpoint, { action: "state", apiVersion: 2 }); }
+  catch (error) {
+    if (error.status !== 400) throw error;
+    state = await request(endpoint, { action: "state" });
+  }
+  const modern = state?.apiVersion === 2;
   if (!state || !validText(state.actorId, 250) || !Array.isArray(state.projects) ||
       !state.projects.every(p => p && validText(p.id, 250) && typeof p.name === "string") ||
       !(state.running === null || state.running && validText(state.running.version, 4000) &&
-        validText(state.running.projectId, 250) && typeof state.running.taskName === "string")) {
+        (modern && state.running.projectId === null || validText(state.running.projectId, 250)) && typeof state.running.taskName === "string")) {
     throw new Error("This endpoint returned an invalid timer state.");
+  }
+  if (modern && (!Array.isArray(state.categories) || !state.categories.every(c => c && validText(c.id, 250) && typeof c.name === "string") ||
+      state.running && (!validText(state.running.id, 250) || !Number.isSafeInteger(state.running.start) || state.running.start < 0 || !validFields(state.running))))
+    throw new Error("This endpoint returned invalid editable timer fields.");
+  let workspaceUrl;
+  if (modern && state.workspaceUrl !== undefined) {
+    const target = new URL(state.workspaceUrl, endpoint);
+    if (target.origin !== new URL(endpoint).origin || target.username || target.password) throw new Error("Invalid workspace link.");
+    workspaceUrl = target.href;
   }
   const { actorId, projects, running } = state;
   return {
     actorId,
     canCreateProject: state.canCreateProject === true,
     canDeleteRunning: state.canDeleteRunning === true && !!running,
-    projects: projects.map(({ id, name }) => ({ id, name })),
-    running: running && { projectId: running.projectId, taskName: running.taskName, version: running.version },
+    projects: projects.map(({ id, name, allowBillable }) => ({ id, name, ...(modern && typeof allowBillable === "boolean" && { allowBillable }) })),
+    running: running && { projectId: running.projectId, taskName: running.taskName, version: running.version,
+      ...(modern && { id: running.id, start: running.start, categoryIds: running.categoryIds, billable: running.billable }) },
+    ...(modern && { ...(workspaceUrl && { workspaceUrl }), apiVersion: 2, categories: state.categories.map(({ id, name }) => ({ id, name })), canCreateCategory: state.canCreateCategory === true, canCreateIssueProject: state.canCreateIssueProject ?? state.canCreateProject === true }),
   };
 }
 
@@ -224,7 +242,8 @@ async function configure(message, requireSession = false) {
     const keys = ["endpoint", "statusUnsupported"];
     if (previous) {
       const prefix = "project:" + JSON.stringify([preferenceScope(previous)]).slice(0, -1) + ",";
-      keys.push(...Object.keys(await chrome.storage.local.get(null)).filter(key => key.startsWith(prefix)));
+      const draftPrefix = "draft:" + JSON.stringify([previous]).slice(0, -1) + ",";
+      keys.push(...Object.keys(await chrome.storage.local.get(null)).filter(key => key.startsWith(prefix) || key.startsWith(draftPrefix)));
     }
     await chrome.storage.local.remove(keys);
     connectionRevision++;
@@ -326,12 +345,40 @@ async function handle(message, sender) {
   if (popup && type === "config") return { endpoint, configured: !!endpoint };
   if (!endpoint) throw new Error("Connect your Forge API endpoint in the extension settings.");
 
+  if (popup && ["getDraft", "saveDraft"].includes(type)) {
+    if (message.endpoint !== endpoint || !validText(message.actorId, 250)) throw new Error("The draft scope changed.");
+    return queueConnectionWrite(async () => {
+      if (revision !== connectionRevision) throw new Error("The connection changed.");
+      const key = draftKey(endpoint, message.actorId);
+      if (type === "getDraft") {
+        const stored = (await chrome.storage.local.get(key))[key];
+        return { draft: validDraft(stored) ? stored : null };
+      }
+      if (message.draft === null) await chrome.storage.local.remove(key);
+      else {
+        if (!validDraft(message.draft)) throw new Error("Invalid recovery draft.");
+        await chrome.storage.local.set({ [key]: message.draft });
+      }
+      return {};
+    });
+  }
+  if (popup && ["createProject", "createCategory"].includes(type)) {
+    if (message.endpoint !== endpoint || !validText(message.actorId, 250) || !validText(message.name, 250)) throw new Error("Check the new name and connection.");
+    const state = await readState(endpoint);
+    if (revision !== connectionRevision || state.actorId !== message.actorId) throw Object.assign(new Error("The account changed."), { status: 409 });
+    if (state.apiVersion !== 2 || !(type === "createProject" ? state.canCreateProject : state.canCreateCategory)) throw Object.assign(new Error("Creation is unavailable for this account."), { status: 403 });
+    return request(endpoint, { action: type, actorId: message.actorId, name: message.name });
+  }
   const repo = github ? message.repo : null;
   if (github && (!validText(repo, 250) || !repoPattern.test(repo))) throw new Error("Invalid GitHub repository.");
 
   if (type === "state") {
     const state = await observeTimer(() => readState(endpoint), result => !!result.running);
-    if (github) return { ...state, endpoint, ...matchProject(state, repo) };
+    if (github) {
+      const { actorId, projects, running, canDeleteRunning } = state;
+      const canCreateProject = state.canCreateIssueProject ?? state.canCreateProject;
+      return { actorId, projects: projects.map(({ id, name }) => ({ id, name })), running: running && { projectId: running.projectId ?? "__unassigned__", taskName: running.taskName, version: running.version }, canCreateProject, canDeleteRunning, endpoint, ...matchProject(state, repo) };
+    }
     const key = toolbarPreferenceKey(endpoint, state.actorId);
     const saved = (await chrome.storage.local.get(key))[key];
     return { ...state, endpoint, projectId: state.projects.some(p => p.id === saved) ? saved : null };
@@ -339,14 +386,14 @@ async function handle(message, sender) {
 
   const creating = github && type === "createAndStart";
   const starting = type === "start" || creating;
-  if (!starting && type !== "stop" && !(popup && type === "deleteRunning")) throw new Error("Unknown timer action.");
+  if (!starting && type !== "stop" && !(popup && ["deleteRunning", "update"].includes(type))) throw new Error("Unknown timer action.");
   if (message.endpoint !== endpoint || !validText(message.actorId, 250) ||
       !(validText(message.expected, 4000) || (starting && message.expected === null))) {
     throw new Error("The timer or endpoint changed. Refresh and try again.");
   }
   const body = { action: type, actorId: message.actorId, expected: message.expected };
   if (starting) {
-    if (!creating && !validText(message.projectId, 250)) throw new Error("Choose a Forge project.");
+    if (!creating && !(popup && message.projectId === null) && !validText(message.projectId, 250)) throw new Error("Choose a Forge project.");
     if (typeof message.taskName !== "string" || message.taskName.length > 250 ||
         (github && !message.taskName.toLowerCase().startsWith(repo.toLowerCase() + "#"))) {
       throw new Error("Check the task name and try again.");
@@ -370,7 +417,11 @@ async function handle(message, sender) {
     }
     if (creating) body.repo = repo;
     else body.projectId = message.projectId;
-    body.taskName = message.taskName.trim();
+    body.taskName = message.taskName;
+  }
+  if (popup && (type === "update" || message.categoryIds !== undefined || message.billable !== undefined)) {
+    if (!validFields(message)) throw new Error("Check the timer fields and categories.");
+    Object.assign(body, { projectId: message.projectId, taskName: message.taskName, categoryIds: [...new Set(message.categoryIds)].sort(), billable: message.billable });
   }
   const mutation = ++lastMutation;
   const indicatorBeforeWrite = indicatorRevision;
@@ -387,7 +438,7 @@ async function handle(message, sender) {
   if (revision === connectionRevision && mutation === lastMutation) {
     if (indicatorBeforeWrite === indicatorRevision) {
       indicatorRevision++;
-      await showIndicator(starting);
+      if (type !== "update") await showIndicator(starting);
     } else {
       // Another observation overlapped this write. Read back what Forge committed.
       await pollIndicator();

@@ -564,7 +564,7 @@ test("a site proposes only its own origin; its top-level extension page verifies
   const approval = { ...offer, reviewedOrigin: customer, previousEndpoint: endpoint };
   assert.deepEqual(await send("confirmPairing", approval, page), { ok: true });
   assert.equal(storage.endpoint, customer + "/api/extensions/time-tracking");
-  assert.deepEqual(requests.at(-1), { url: storage.endpoint, body: { action: "state" } });
+  assert.deepEqual(requests.at(-1), { url: storage.endpoint, body: { action: "state", apiVersion: 2 } });
   assert.equal(storage.pendingPairings, undefined);
   assert.equal(grants.has(sitePermission(endpoint)), false);
   assert.equal((await send("confirmPairing", approval, page)).ok, false);
@@ -626,4 +626,79 @@ test("stale, cancelled and expired requests preserve the current site; closing a
   assert.equal(storage.endpoint, "https://new.example.test/api/timer");
   assert.equal(grants.has(sitePermission(customer)), false);
   assert.equal(requests.length, count);
+});
+
+test("v2 toolbar starts immediately, preserves exact text and updates all fields", async () => {
+  const categories = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
+  Object.assign(state, { apiVersion: 2, categories: categories.map((id, i) => ({ id, name: "Category " + i })), canDeleteRunning: true });
+  assert.equal((await send("state", {}, popup)).apiVersion, 2);
+  const fields = { projectId: null, taskName: "", categoryIds: [], billable: false };
+  assert.equal((await send("start", { ...start, ...fields }, popup)).ok, true);
+  assert.deepEqual(requests.at(-1).body, { action: "start", actorId: "employee", expected: null, ...fields });
+  state.running = { id: "entry", start: Date.now(), version: "v1", ...fields };
+  const edit = { ...start, expected: "v1", ...fields, taskName: "  Exact text  ", categoryIds: categories };
+  assert.equal((await send("update", edit, github)).ok, false);
+  assert.equal((await send("update", edit, popup)).ok, true);
+  assert.deepEqual(requests.at(-1).body, { action: "update", actorId: "employee", expected: "v1", ...fields, taskName: "  Exact text  ", categoryIds: categories });
+  state.running = { id: "entry", start: Date.now(), version: "v2", ...fields, taskName: edit.taskName, categoryIds: categories };
+  const exposed = await send("state", { repo }, github);
+  assert.equal(exposed.running.projectId, "__unassigned__");
+  assert.equal(exposed.categories, undefined);
+  assert.equal(exposed.running.categoryIds, undefined);
+  assert.equal((await send("stop", { ...edit, expected: "v2" }, popup)).ok, true);
+  assert.equal(requests.at(-1).body.taskName, "  Exact text  ");
+});
+
+test("drafts persist locally per site and actor, validate fields and stay inaccessible to GitHub", async () => {
+  const draft = { version: 1, fields: { projectId: null, taskName: "Unfinished", categoryIds: [], billable: false }, entryId: null, baseVersion: null, pausedMs: null, projectName: "New project", categoryName: "", pendingAction: null };
+  const scope = { endpoint, actorId: "employee" };
+  const reads = requests.length;
+  assert.equal((await send("saveDraft", { ...scope, draft }, popup)).ok, true);
+  assert.deepEqual((await send("getDraft", scope, popup)).draft, draft);
+  assert.equal((await send("getDraft", { ...scope, actorId: "someone" }, popup)).draft, null);
+  assert.equal((await send("getDraft", { ...scope, repo }, github)).ok, false);
+  assert.equal((await send("saveDraft", { ...scope, draft: { ...draft, fields: { ...draft.fields, categoryIds: ["not-an-id"] } } }, popup)).ok, false);
+  assert.equal((await send("getDraft", { ...scope, endpoint: "https://other.test/api" }, popup)).ok, false);
+  assert.equal(requests.length, reads, "draft operations never replay a remote timer command");
+  await restartWorker();
+  assert.deepEqual((await send("getDraft", scope, popup)).draft, draft);
+  assert.equal((await send("saveDraft", { ...scope, draft: null }, popup)).ok, true);
+  assert.equal((await send("getDraft", scope, popup)).draft, null);
+});
+
+test("v2 creation rechecks actor and permissions and legacy state negotiates only on 400", async () => {
+  Object.assign(state, { apiVersion: 2, categories: [], canCreateProject: false, canCreateCategory: false });
+  assert.equal((await send("createCategory", { endpoint, actorId: "employee", name: "Work" }, popup)).status, 403);
+  state.canCreateCategory = true;
+  assert.equal((await send("createCategory", { endpoint, actorId: "someone", name: "Work" }, popup)).status, 409);
+  assert.equal((await send("createProject", { endpoint, actorId: "employee", name: "Work" }, github)).ok, false);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.action === "createCategory") return Response.json({ category: { id: "cat", name: body.name } });
+    return originalFetch(url, init);
+  };
+  assert.deepEqual((await send("createCategory", { endpoint, actorId: "employee", name: "Work" }, popup)).category, { id: "cat", name: "Work" });
+  state = { actorId: "employee", projects: [], running: null };
+  let versions = [];
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body); versions.push(body.apiVersion);
+    if (body.apiVersion === 2) return new Response(null, { status: 400 });
+    return originalFetch(url, init);
+  };
+  assert.equal((await send("state", {}, popup)).ok, true);
+  assert.deepEqual(versions, [2, undefined]);
+  versions = [];
+  globalThis.fetch = async (url, init) => { versions.push(JSON.parse(init.body).apiVersion); return new Response(null, { status: 401 }); };
+  assert.equal((await send("state", {}, popup)).status, 401);
+  assert.deepEqual(versions, [2]);
+});
+
+test("workspace links resolve against the configured endpoint and reject a different origin", async () => {
+  Object.assign(state, { apiVersion: 2, categories: [], workspaceUrl: "/internal/time-tracker" });
+  assert.equal((await send("state", {}, popup)).workspaceUrl, origin + "/internal/time-tracker");
+  for (const workspaceUrl of ["https://other.test", "//other.test", "https://user:password@forge.example.test"]) {
+    state.workspaceUrl = workspaceUrl;
+    assert.equal((await send("state", {}, popup)).ok, false);
+  }
 });

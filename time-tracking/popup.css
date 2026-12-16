@@ -65,3 +65,19 @@ p { overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 button:disabled, button[aria-disabled="true"], select:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#inline-clock { margin-top: 16px; font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+#inline-entry { margin-top: 8px; }
+#inline-entry .actions { flex-wrap: wrap; }
+#inline-categories { margin-top: 12px; }
+#inline-categories details { border: 1px solid var(--line); border-radius: 5px; padding: 8px; }
+#inline-categories summary { cursor: pointer; font-weight: 550; }
+#inline-category-options { max-height: 150px; overflow: auto; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.check input { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+.create-row { display: flex; align-items: center; gap: 6px; }
+.create-row input { min-width: 0; }
+#inline-recovery, #inline-delete-review { margin-top: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
+#inline-status { margin-top: 12px; }
+#inline-open-site { display: inline-block; margin-top: 12px; color: var(--accent); text-underline-offset: .15em; }
+#inline-workspace[aria-busy="true"] #inline-clock { opacity: .6; }

@@ -1,3 +1,4 @@
+import { createInlineTracker } from "./inline-tracker.js";
 import { endpointUrl, sitePermission } from "./site.js";
 
 const byId = (id) => document.getElementById(id);
@@ -24,6 +25,7 @@ let verified = false;
 let revision = 0;
 let loading = false;
 let saving = false;
+let inlineTracker;
 
 async function request(message) {
   const result = await chrome.runtime.sendMessage(message);
@@ -59,6 +61,7 @@ function showStatus(message = "", canRetry = false) {
 }
 
 function controls() {
+  inlineTracker?.setAvailable(verified && !loading);
   for (const control of settings.elements) control.disabled = saving;
   edit.disabled = saving;
   picker.disabled = saving || !state?.projects.length;
@@ -90,6 +93,9 @@ function captureDraft() {
 }
 
 function clearState(draft = null) {
+  inlineTracker?.clear();
+  byId("inline-workspace").hidden = true;
+  byId("legacy-workspace").hidden = false;
   suspendedDraft = draft;
   state = null;
   verified = false;
@@ -139,6 +145,15 @@ async function refresh(notice = "") {
       return initialize();
     }
     if (state && state.actorId !== next.actorId) clearState();
+    if (next.apiVersion === 2) {
+      state = next; verified = true;
+      byId("legacy-workspace").hidden = true; byId("inline-workspace").hidden = false;
+      inlineTracker ??= createInlineTracker({ request, refresh, onPending(value) { saving = value; controls(); } });
+      await inlineTracker.update(next);
+      showStatus(notice);
+      return next;
+    }
+    byId("legacy-workspace").hidden = false; byId("inline-workspace").hidden = true;
     let previous = picker.value;
     if (suspendedDraft?.endpoint === next.endpoint && suspendedDraft.actorId === next.actorId) {
       previous = suspendedDraft.projectId;
@@ -296,7 +311,7 @@ function reviewAction(message) {
 entry.addEventListener("submit", event => {
   event.preventDefault();
   if (saving || !verified || !state || !picker.value) return;
-  const message = { ...mutation("start"), projectId: picker.value, taskName: task.value.trim() };
+  const message = { ...mutation("start"), projectId: picker.value, taskName: task.value };
   if (!state.running) return saveTimer(message);
   reviewAction(message);
 });
@@ -336,3 +351,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 initialize();
+
+if (typeof window !== "undefined") window.addEventListener("focus", () => { if (state?.apiVersion === 2 && !saving && !workspace.hidden) refresh(); });
