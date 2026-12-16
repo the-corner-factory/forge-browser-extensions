@@ -527,6 +527,25 @@ function propose(sender = external, message = pairingMessage) {
   });
 }
 
+const statusMessage = { type: "forge-time-tracking:connection-status" };
+
+test("a site can check only its own exact connection without starting a pairing or fetching data", async () => {
+  const before = requests.length;
+  const check = sender => propose(sender, statusMessage);
+  assert.deepEqual(await check(external), { connected: false });
+  storage.endpoint = customer + "/api/extensions/time-tracking";
+  assert.deepEqual(await check(external), { connected: false });
+  grants.add(sitePermission(customer));
+  assert.deepEqual(await check(external), { connected: true });
+  const otherPort = "https://customer.example.test";
+  assert.deepEqual(await check({ ...external, url: otherPort, origin: otherPort }), { connected: false });
+  assert.equal(await propose(external, { ...statusMessage, endpoint: storage.endpoint }), null);
+  assert.equal(storage.pendingPairings, undefined);
+  assert.equal(requests.length, before);
+  assert.deepEqual(await send("disconnect", {}, popup), { ok: true });
+  assert.deepEqual(await check(external), { connected: false });
+});
+
 test("a site proposes only its own origin; its top-level extension page verifies, connects and consumes the request", async () => {
   const before = requests.length;
   const offer = await propose();
@@ -557,7 +576,10 @@ test("external messages reject frame, origin, transport and payload mismatches b
     { ...external, frameId: 1 }, { ...external, tab: undefined }, { ...external, id: "other-extension" },
     { ...external, origin: "null" }, { ...external, url: "https://somewhere-else.example/time" },
     { ...external, origin: "http://customer.example.test", url: "http://customer.example.test/time" },
-  ]) assert.equal(await propose(sender), null);
+  ]) {
+    assert.equal(await propose(sender), null);
+    assert.equal(await propose(sender, statusMessage), null);
+  }
   assert.equal(await propose(external, { ...pairingMessage, endpoint }), null);
   assert.equal(await propose(external, { type: "state" }), null);
   assert.deepEqual(storage, { endpoint });

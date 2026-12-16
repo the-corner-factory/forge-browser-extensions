@@ -20,6 +20,8 @@ Existing installations keep their previously configured Forge site. The toolbar 
 
 Deploy the site's [Time Tracking extension adapter](https://github.com/the-factory-forge/forge-registry/blob/main/docs/time-tracking.md#browser-extension) at `/api/extensions/time-tracking` with the host's staff session resolver, permitted projects and timer service. Site pairing derives that endpoint from the requesting tab's origin. The worker sends credentialed JSON requests using the browser's Forge session cookie.
 
+The tracker can send `{ type: "forge-time-tracking:connection-status" }` to check whether to show **Connect browser extension**. The extension replies with `{ connected: true }` only when the top-level page’s own `/api/extensions/time-tracking` URL matches the saved endpoint and Chrome still allows access. Otherwise it returns `{ connected: false }`. This check creates no pairing request and reads no timer data.
+
 The registry handler defaults to the official Web Store extension, `cendminghofpnifmgijgjjighmidoiao`. To also support the unpacked build for development, configure the handler's `extensionOrigin` as `chrome-extension://hlhbbgmbfabhkeijojpahcfnkehdjagl`.
 
 | Request | Successful JSON response |

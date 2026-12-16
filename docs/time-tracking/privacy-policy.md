@@ -12,6 +12,8 @@ Your browser uses your existing Forge sign-in cookie to authenticate requests to
 
 When a site requests a connection, the extension records the site's address and a short-lived request identifier in your browser so you can review the site before granting access. The requesting page receives only the request identifier. After you confirm, the extension checks your Forge session on that site and saves the verified server address. Project preferences are also saved in your browser. Timer requests go to the Forge server you choose. The extension includes no advertising or analytics service. Your Forge server operator manages stored time entries and access to them.
 
+A site can ask whether the extension is connected to its own time tracking endpoint. It receives only a yes or no answer. The extension checks this in your browser without sending a request to your Forge server or sharing the address of any other site.
+
 ## Your controls
 
 Choose Settings, then Disconnect to remove the saved connection and its project preferences from the extension. To review or delete entries already saved in Forge, use that service or contact the organization that operates it.

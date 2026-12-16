@@ -246,7 +246,8 @@ async function savePairings(pairings) {
 }
 
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
-  if (message?.type !== "forge-time-tracking:connect" || Object.keys(message).length !== 1 ||
+  const checking = message?.type === "forge-time-tracking:connection-status";
+  if ((!checking && message?.type !== "forge-time-tracking:connect") || Object.keys(message).length !== 1 ||
       sender.id || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) || sender.tab.id < 0) return;
   let endpoint;
   try {
@@ -256,6 +257,12 @@ chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   } catch { return; }
   queueConnectionWrite(async () => {
     await storageReady;
+    if (checking) {
+      const { endpoint: configured } = await chrome.storage.local.get("endpoint");
+      const connected = configured === endpoint &&
+        await chrome.permissions.contains({ origins: [sitePermission(endpoint)] });
+      return { connected };
+    }
     const { pendingPairings = [] } = await chrome.storage.local.get("pendingPairings");
     const now = Date.now();
     const existing = pendingPairings.find(p => p.tabId === sender.tab.id && p.endpoint === endpoint && p.expires > now);
