@@ -1,13 +1,15 @@
 # Time Tracking store notes
 
-Updated 2026-12-16. The connection check is unreleased. The manifest remains at `0.0.0.2` (`0.0.1-rc.1`).
+Package prepared on 2026-12-17. Chrome version `0.0.0.5` is displayed as `0.0.1-rc.4`.
 
-## Connection status
+## What's new
 
-Connected Forge sites can hide the connection button. After disconnecting, return to Time Tracking to connect again.
+- Start a timer without filling in a project or description.
+- Edit your description, choose a project and add multiple tags while the timer runs.
+- Pause and resume without counting the break. Your unsaved edits stay available when you reopen the popup.
 
 ## Permissions and data use
 
-The check reads the saved endpoint from local extension storage and checks the existing site permission. Only the requesting site can check its own connection. It receives a yes or no answer. The check requires no additional permissions, makes no network requests and stores no new data. See the [privacy policy](docs/time-tracking/privacy-policy.md).
+Drafts stay in the browser for each Forge site and account. Saved timer details go to the selected Forge site. Disconnect clears its local drafts and preferences. See the [privacy policy](docs/time-tracking/privacy-policy.md).
 
-The extension popup and icons are unchanged. If a listing screenshot shows the website after pairing, it should show the tracker without the connection button.
+Starting without a project and editing a running timer require a Forge site with editable timer support. On a supported site, use the toolbar popup to show the elapsed time, the description and the selected tags together.

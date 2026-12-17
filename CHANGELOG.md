@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## 0.0.1-rc.4 (2026-12-17)
+
+### Features
+
+* Start a timer right from the top of the popup. Add a project, description and multiple tags while it runs.
+* Change billable status on eligible projects and create projects or tags when your site allows it.
+* Pause and resume without counting the break. Reopen the popup to review unsaved edits or retry a failed save.
+
 ## 0.0.1-rc.0 (2026-12-09)
 
 ### Features
