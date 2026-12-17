@@ -53,21 +53,24 @@ Drafts are stored locally per endpoint and employee before debounce/network writ
 
 ### Editing defaults
 
+The popup calls the site's shared categories **Tags**. Select several tags while the timer runs and see their names below the picker. **New project** and **New tag** open their inline forms when the host allows creation.
+
 Use inline editing and optimistic feedback for editable extension interfaces. Retain failed drafts, preserve newer typing and show save/retry status. Authoritative permissions, revisions and destructive confirmations remain enforced by the host.
 
 ### Verify
 
 Run `node --test tests/*.test.mjs` with Node.js 22.12 or later.
 
-For the real-extension journey, start a **disposable** seeded TC host under Portless, then run:
+For the real-extension journey, start a **disposable** seeded TC host under Portless with the demo timer idle, then run:
 
 ```sh
 TEST_BASE_URL=https://tc-timer-preview.localhost:1355 \
+NODE_EXTRA_CA_CERTS="$HOME/.portless/ca.pem" \
 PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs \
 node --test tests/inline.browser.mjs
 ```
 
-The test uses the demo `admin@example.com` / `admin` account (override with `TEST_EMAIL` and `TEST_PASSWORD`), writes only fixture timer/project/category data and launches an isolated Chromium profile. Install the matching Chromium via `playwright install chromium` first. It temporarily grants the exact local host in a copy of the manifest; the shipped manifest keeps optional permissions. The native Chrome permission prompt and installed Store build need manual verification. Set `HEADED=1` to watch. No production credentials or database should be used.
+The test uses the demo `admin@example.com` / `admin` account (override with `TEST_EMAIL` and `TEST_PASSWORD`), writes only fixture timer/project/category data and launches an isolated Chromium profile. Install the matching Chromium via `playwright install chromium` first. It pairs through the site's **Connect browser extension** button. The test grants the exact local host in a disposable manifest, so the native Chrome permission prompt and installed Store build need manual verification. Set `HEADED=1` to watch. No production credentials or database should be used.
 
 ### Package for the Chrome Web Store
 

@@ -77,6 +77,7 @@ export function createInlineTracker({ request, refresh, onPending }) {
     el("project").value = fields.projectId ?? "";
     el("billable").checked = fields.billable;
     const project = state.projects.find((p) => p.id === fields.projectId);
+    el("billing").hidden = !fields.billable && (!project || project.allowBillable === false);
     const editable =
       !state.running ||
       state.running.projectId === null ||
@@ -90,23 +91,47 @@ export function createInlineTracker({ request, refresh, onPending }) {
       !project ||
       (project.allowBillable === false && !fields.billable);
     const list = el("category-options");
-    list.replaceChildren();
-    for (const category of state.categories) {
-      const label = document.createElement("label");
-      label.className = "check";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = fields.categoryIds.includes(category.id);
-      checkbox.disabled = pending || !available || !editable;
-      checkbox.addEventListener("change", () => {
-        fields.categoryIds = checkbox.checked
-          ? [...new Set([...fields.categoryIds, category.id])].sort()
-          : fields.categoryIds.filter((id) => id !== category.id);
-        changed();
-      });
-      label.append(checkbox, document.createTextNode(category.name));
-      list.append(label);
+    if (
+      list.childElementCount !== state.categories.length ||
+      state.categories.some(({ id, name }, index) => {
+        const row = list.children[index];
+        return row.dataset.id !== id || row.textContent !== name;
+      })
+    ) {
+      list.replaceChildren(
+        ...state.categories.map(({ id, name }) => {
+          const label = document.createElement("label");
+          label.className = "check";
+          label.dataset.id = id;
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.addEventListener("change", () => {
+            fields.categoryIds = checkbox.checked
+              ? [...new Set([...fields.categoryIds, id])].sort()
+              : fields.categoryIds.filter((selected) => selected !== id);
+            changed();
+          });
+          label.append(checkbox, document.createTextNode(name));
+          return label;
+        }),
+      );
     }
+    for (const row of list.children) {
+      const checkbox = row.firstElementChild;
+      checkbox.checked = fields.categoryIds.includes(row.dataset.id);
+      checkbox.disabled = !available || !editable;
+    }
+    const tags = el("selected-tags");
+    tags.replaceChildren(
+      ...state.categories
+        .filter(({ id }) => fields.categoryIds.includes(id))
+        .map(({ name }) => {
+          const tag = document.createElement("li");
+          tag.textContent = name;
+          return tag;
+        }),
+    );
+    tags.hidden = !tags.childElementCount;
     el("categories").hidden = !state.categories.length && !state.canCreateCategory;
     el("category-count").textContent = fields.categoryIds.length
       ? "(" + fields.categoryIds.length + ")"
@@ -236,6 +261,8 @@ export function createInlineTracker({ request, refresh, onPending }) {
     categoryName = "";
     for (const id of ["task", "project-name", "category-name"]) el(id).value = "";
     el("category-options").replaceChildren();
+    el("selected-tags").replaceChildren();
+    for (const id of ["tag-picker", "create-project", "create-category"]) el(id).open = false;
     el("status").textContent = "";
     closeDelete();
     if (wasPending) onPending(false);

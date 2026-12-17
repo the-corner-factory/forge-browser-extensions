@@ -27,7 +27,6 @@ await test(
     const context = await chromium.launchPersistentContext(root + "/profile", {
       channel: "chromium",
       headless: !process.env.HEADED,
-      ignoreHTTPSErrors: true,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
     t.after(() => context.close());
@@ -40,7 +39,18 @@ await test(
       },
     });
     assert.equal(login.status(), 200, "sign in to the disposable host");
-    await worker.evaluate((endpoint) => chrome.storage.local.set({ endpoint }), endpoint);
+    const site = await context.newPage();
+    site.setDefaultTimeout(15000);
+    await site.goto(base + "/internal/time-tracker?tab=tracking");
+    const pair = site.getByRole("button", { name: "Connect browser extension", exact: true });
+    await pair.click();
+    await site.waitForURL(worker.url().replace("/background.js", "/connect.html") + "#*");
+    await site.getByText(base, { exact: true }).waitFor();
+    await site.getByRole("button", { name: "Connect", exact: true }).click();
+    await site.getByRole("heading", { name: "Site connected", exact: true }).waitFor();
+    await site.getByRole("button", { name: "Return to Forge", exact: true }).click();
+    await site.waitForURL(base + "/internal/time-tracker?tab=tracking");
+    await pair.waitFor({ state: "hidden" });
     const popupUrl = worker.url().replace("/background.js", "/popup.html");
     let popup;
     const errors = [];
@@ -56,19 +66,6 @@ await test(
     const rpc = (message) =>
       popup.evaluate((message) => chrome.runtime.sendMessage(message), message);
     const current = () => rpc({ type: "state" });
-    const scoped = (state, type, fields = {}) => ({
-      type,
-      endpoint,
-      actorId: state.actorId,
-      expected: state.running?.version ?? null,
-      ...fields,
-    });
-    const fields = (entry) => ({
-      projectId: entry.projectId,
-      taskName: entry.taskName,
-      categoryIds: entry.categoryIds,
-      billable: entry.billable,
-    });
     async function until(read, accept, label) {
       const end = Date.now() + 15000;
       let value;
@@ -83,8 +80,7 @@ await test(
     let state = await current();
     assert.equal(state.apiVersion, 2);
     assert.equal(state.workspaceUrl, base + "/internal/time-tracker?tab=tracking");
-    if (state.running)
-      assert.equal((await rpc(scoped(state, "stop", fields(state.running)))).ok, true);
+    assert.equal(state.running, null, "the demo account must be idle before the test");
     await popup.reload();
     await popup.locator("#inline-toggle").waitFor();
     await until(() => popup.locator("#inline-toggle").isEnabled(), Boolean, "empty start enabled");
@@ -114,6 +110,31 @@ await test(
     const original = state.running;
     assert.equal(original.projectId, null);
     assert.equal(original.billable, false);
+    await popup.locator("#inline-tag-picker > summary").click();
+    await popup.locator("#inline-create-category > summary").click();
+    const suffix = Date.now().toString(36);
+    const names = ["Design " + suffix, "General " + suffix];
+    for (const name of names) {
+      await popup.locator("#inline-category-name").fill(name);
+      await popup.locator("#inline-category-create").click();
+      await until(
+        current,
+        (s) => s.categories.some((c) => c.name === name && s.running?.categoryIds.includes(c.id)),
+        "tag creation and assignment while running without a project",
+      );
+    }
+    state = await current();
+    assert.equal(state.running.id, original.id);
+    assert.equal(state.running.projectId, null);
+    assert.equal(state.running.categoryIds.length, 2);
+    const firstTag = popup.getByRole("checkbox", { name: names[0], exact: true });
+    await firstTag.press("Space");
+    assert.equal(await firstTag.evaluate((element) => element === document.activeElement), true);
+    await firstTag.press("Space");
+    assert.equal(await firstTag.isChecked(), true);
+    await popup.locator("#inline-tag-picker > summary").click();
+    assert.deepEqual((await popup.locator("#inline-selected-tags li").allTextContents()).sort(), names);
+    await popup.screenshot({ path: root + "/running-popup.png" });
     const project = state.projects.find((p) => p.allowBillable);
     assert.ok(project, "seeded customer project");
     await popup.locator("#inline-project").selectOption(project.id);
@@ -123,20 +144,7 @@ await test(
     assert.equal(state.running.billable, true);
     await popup.locator("#inline-billable").uncheck();
     await until(current, (s) => s.running?.billable === false, "billable edit");
-    const suffix = Date.now().toString(36);
-    for (const name of ["Design " + suffix, "General " + suffix]) {
-      await popup.locator("#inline-category-name").fill(name);
-      await popup.locator("#inline-category-create").click();
-      await until(
-        current,
-        (s) =>
-          s.categories.some((c) => c.name === name) &&
-          s.running?.categoryIds.includes(s.categories.find((c) => c.name === name).id),
-        "category creation and assignment",
-      );
-    }
-    state = await current();
-    assert.equal(state.running.categoryIds.length, 2);
+    await popup.locator("#inline-create-project > summary").click();
     await popup.locator("#inline-project-name").fill("General work " + suffix);
     await popup.locator("#inline-project-create").click();
     state = await until(
@@ -280,8 +288,6 @@ await test(
     await popup.locator("#inline-delete-confirm").click();
     await until(current, (s) => !s.running, "confirmed deletion");
 
-    const site = await context.newPage();
-    site.setDefaultTimeout(15000);
     await site.goto(base + "/internal/time-tracker?tab=tracking");
     const tracker = site.getByRole("form", { name: "Time tracking", exact: true });
     await tracker.waitFor();

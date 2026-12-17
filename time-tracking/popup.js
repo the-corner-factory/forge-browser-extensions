@@ -95,7 +95,7 @@ function captureDraft() {
 function clearState(draft = null) {
   inlineTracker?.clear();
   byId("inline-workspace").hidden = true;
-  byId("legacy-workspace").hidden = false;
+  byId("legacy-workspace").hidden = true;
   suspendedDraft = draft;
   state = null;
   verified = false;
