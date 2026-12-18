@@ -7,7 +7,7 @@ export function validFields(value) {
     text(value.taskName) &&
     typeof value.billable === "boolean" &&
     Array.isArray(value.categoryIds) &&
-    value.categoryIds.length <= 100 &&
+    value.categoryIds.length <= 1 &&
     value.categoryIds.every((id) => typeof id === "string" && uuid.test(id))
   );
 }

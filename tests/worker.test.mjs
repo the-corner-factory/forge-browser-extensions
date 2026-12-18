@@ -636,11 +636,12 @@ test("v2 toolbar starts immediately, preserves exact text and updates all fields
   assert.equal((await send("start", { ...start, ...fields }, popup)).ok, true);
   assert.deepEqual(requests.at(-1).body, { action: "start", actorId: "employee", expected: null, ...fields });
   state.running = { id: "entry", start: Date.now(), version: "v1", ...fields };
-  const edit = { ...start, expected: "v1", ...fields, taskName: "  Exact text  ", categoryIds: categories };
+  const edit = { ...start, expected: "v1", ...fields, taskName: "  Exact text  ", categoryIds: [categories[0]] };
+  assert.equal((await send("update", { ...edit, categoryIds: categories }, popup)).ok, false);
   assert.equal((await send("update", edit, github)).ok, false);
   assert.equal((await send("update", edit, popup)).ok, true);
-  assert.deepEqual(requests.at(-1).body, { action: "update", actorId: "employee", expected: "v1", ...fields, taskName: "  Exact text  ", categoryIds: categories });
-  state.running = { id: "entry", start: Date.now(), version: "v2", ...fields, taskName: edit.taskName, categoryIds: categories };
+  assert.deepEqual(requests.at(-1).body, { action: "update", actorId: "employee", expected: "v1", ...fields, taskName: "  Exact text  ", categoryIds: [categories[0]] });
+  state.running = { id: "entry", start: Date.now(), version: "v2", ...fields, taskName: edit.taskName, categoryIds: [categories[0]] };
   const exposed = await send("state", { repo }, github);
   assert.equal(exposed.running.projectId, "__unassigned__");
   assert.equal(exposed.categories, undefined);

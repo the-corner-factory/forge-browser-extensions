@@ -5,7 +5,7 @@ Package prepared on 2026-12-17. Chrome version `0.0.0.5` is displayed as `0.0.1-
 ## What's new
 
 - Start a timer without filling in a project or description.
-- Edit your description, choose a project and add multiple tags while the timer runs.
+- Edit your description, choose a project and choose one optional category while the timer runs.
 - Pause and resume without counting the break. Your unsaved edits stay available when you reopen the popup.
 
 ## Permissions and data use

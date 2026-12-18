@@ -99,16 +99,13 @@
             </details>
             <label id="inline-billing" class="check" hidden><input id="inline-billable" type="checkbox">Billable</label>
             <div id="inline-categories">
-              <details id="inline-tag-picker" class="disclosure">
-                <summary>Tags <span id="inline-category-count"></span></summary>
-                <div id="inline-category-options" role="group" aria-label="Available tags"></div>
-                <details id="inline-create-category" class="disclosure" hidden>
-                  <summary>New tag</summary>
-                  <label for="inline-category-name">Tag name</label>
-                  <div class="create-row"><input id="inline-category-name" maxlength="250" autocomplete="off"><button id="inline-category-create" type="button">Create</button></div>
-                </details>
+              <label for="inline-category">Category</label>
+              <select id="inline-category"><option value="">Uncategorized</option></select>
+              <details id="inline-create-category" class="disclosure" hidden>
+                <summary>New category</summary>
+                <label for="inline-category-name">Category name</label>
+                <div class="create-row"><input id="inline-category-name" maxlength="250" autocomplete="off"><button id="inline-category-create" type="button">Create</button></div>
               </details>
-              <ul id="inline-selected-tags" aria-label="Selected tags" hidden></ul>
             </div>
             <div class="actions inline-secondary">
               <button id="inline-delete" type="button" class="quiet danger" hidden>Delete</button>

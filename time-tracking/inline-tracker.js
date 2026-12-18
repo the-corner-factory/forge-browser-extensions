@@ -6,7 +6,7 @@ const fieldsOf = (entry) =>
     ? {
         projectId: entry.projectId,
         taskName: entry.taskName,
-        categoryIds: [...entry.categoryIds].sort(),
+        categoryIds: entry.categoryIds,
         billable: entry.billable,
       }
     : empty();
@@ -90,52 +90,17 @@ export function createInlineTracker({ request, refresh, onPending }) {
       !editable ||
       !project ||
       (project.allowBillable === false && !fields.billable);
-    const list = el("category-options");
-    if (
-      list.childElementCount !== state.categories.length ||
-      state.categories.some(({ id, name }, index) => {
-        const row = list.children[index];
-        return row.dataset.id !== id || row.textContent !== name;
-      })
-    ) {
-      list.replaceChildren(
-        ...state.categories.map(({ id, name }) => {
-          const label = document.createElement("label");
-          label.className = "check";
-          label.dataset.id = id;
-          const checkbox = document.createElement("input");
-          checkbox.type = "checkbox";
-          checkbox.addEventListener("change", () => {
-            fields.categoryIds = checkbox.checked
-              ? [...new Set([...fields.categoryIds, id])].sort()
-              : fields.categoryIds.filter((selected) => selected !== id);
-            changed();
-          });
-          label.append(checkbox, document.createTextNode(name));
-          return label;
-        }),
-      );
-    }
-    for (const row of list.children) {
-      const checkbox = row.firstElementChild;
-      checkbox.checked = fields.categoryIds.includes(row.dataset.id);
-      checkbox.disabled = !available || !editable;
-    }
-    const tags = el("selected-tags");
-    tags.replaceChildren(
-      ...state.categories
-        .filter(({ id }) => fields.categoryIds.includes(id))
-        .map(({ name }) => {
-          const tag = document.createElement("li");
-          tag.textContent = name;
-          return tag;
-        }),
+    const category = el("category");
+    category.replaceChildren(
+      new Option("Uncategorized", ""),
+      ...state.categories.map(({ id, name }) => new Option(name, id)),
     );
-    tags.hidden = !tags.childElementCount;
-    el("categories").hidden = !state.categories.length && !state.canCreateCategory;
-    el("category-count").textContent = fields.categoryIds.length
-      ? "(" + fields.categoryIds.length + ")"
-      : "";
+    const selected = fields.categoryIds[0];
+    if (selected && !state.categories.some(({ id }) => id === selected))
+      category.append(new Option("Unavailable category", selected));
+    category.value = selected ?? "";
+    category.disabled = pending || !available || !editable;
+    el("categories").hidden = !selected && !state.categories.length && !state.canCreateCategory;
     el("heading").textContent = running ? "Running timer" : pausedMs !== null ? "Paused" : "Timer";
     el("toggle").textContent = running
       ? "Stop timer"
@@ -260,9 +225,8 @@ export function createInlineTracker({ request, refresh, onPending }) {
     projectName = "";
     categoryName = "";
     for (const id of ["task", "project-name", "category-name"]) el(id).value = "";
-    el("category-options").replaceChildren();
-    el("selected-tags").replaceChildren();
-    for (const id of ["tag-picker", "create-project", "create-category"]) el(id).open = false;
+    el("category").replaceChildren();
+    for (const id of ["create-project", "create-category"]) el(id).open = false;
     el("status").textContent = "";
     closeDelete();
     if (wasPending) onPending(false);
@@ -394,7 +358,7 @@ export function createInlineTracker({ request, refresh, onPending }) {
         projectName = "";
       } else {
         state.categories = [...state.categories, record];
-        fields.categoryIds = [...new Set([...fields.categoryIds, record.id])].sort();
+        fields.categoryIds = [record.id];
         categoryName = "";
       }
       await persist();
@@ -420,6 +384,11 @@ export function createInlineTracker({ request, refresh, onPending }) {
   }
   el("task").addEventListener("input", () => {
     fields.taskName = el("task").value;
+    changed();
+  });
+  el("category").addEventListener("change", () => {
+    const id = el("category").value;
+    fields.categoryIds = id ? [id] : [];
     changed();
   });
   el("project").addEventListener("change", () => {

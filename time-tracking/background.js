@@ -421,7 +421,7 @@ async function handle(message, sender) {
   }
   if (popup && (type === "update" || message.categoryIds !== undefined || message.billable !== undefined)) {
     if (!validFields(message)) throw new Error("Check the timer fields and categories.");
-    Object.assign(body, { projectId: message.projectId, taskName: message.taskName, categoryIds: [...new Set(message.categoryIds)].sort(), billable: message.billable });
+    Object.assign(body, { projectId: message.projectId, taskName: message.taskName, categoryIds: message.categoryIds, billable: message.billable });
   }
   const mutation = ++lastMutation;
   const indicatorBeforeWrite = indicatorRevision;
