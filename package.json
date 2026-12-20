@@ -1,0 +1,8 @@
+{
+  "name": "forge-browser-extensions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "package": "python3 scripts/package-extension.py time-tracking --working-tree"
+  }
+}

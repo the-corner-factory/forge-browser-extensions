@@ -80,10 +80,10 @@ The test uses the demo `admin@example.com` / `admin` account (override with `TES
 
 ### Package for the Chrome Web Store
 
-Run this command from the repository root to package the extension from the current commit.
+Run from the repository root with npm and Python 3.
 
 ```sh
-python3 scripts/package-extension.py time-tracking
+npm run package
 ```
 
-The command writes `dist/time-tracking.zip`. Pass a release tag as the second argument to package that revision.
+The command writes `dist/time-tracking.zip`. It includes uncommitted edits to tracked files. Stage new extension files with `git add` to include them. To package a release tag or commit instead, run `python3 scripts/package-extension.py time-tracking <ref>`.
