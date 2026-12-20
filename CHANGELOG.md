@@ -24,4 +24,4 @@ All notable changes to this project will be documented in this file. See [commit
 
 ### Features
 
-* **time-tracking:** track time from GitHub and the browser toolbar ([fcb0667](https://github.com/the-factory-forge/forge-browser-extensions/commit/fcb066748e534f98cf79e1f64926842b88e45bf0))
+* **time-tracking:** track time from GitHub and the browser toolbar ([fcb0667](https://github.com/the-corner-factory/forge-browser-extensions/commit/fcb066748e534f98cf79e1f64926842b88e45bf0))

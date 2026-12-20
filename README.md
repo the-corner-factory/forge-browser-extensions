@@ -24,7 +24,7 @@ Existing installations keep their previously configured Forge site. The toolbar 
 
 After a successful timer change, send `{ type: "forge-time-tracking:timer-changed" }` from the connected top-level page. The extension checks the same origin and permission as the connection check, then refreshes the toolbar and open views from Forge. The message cannot start or stop a timer.
 
-Deploy the site's [Time Tracking extension adapter](https://github.com/the-factory-forge/forge-registry/blob/main/docs/time-tracking.md#browser-extension) at `/api/extensions/time-tracking` with the host's staff session resolver, permitted projects and timer service. Site pairing derives that endpoint from the requesting tab's origin. The worker sends credentialed JSON requests using the browser's Forge session cookie.
+Deploy the site's [Time Tracking extension adapter](https://github.com/the-corner-factory/forge-registry/blob/main/docs/time-tracking.md#browser-extension) at `/api/extensions/time-tracking` with the host's staff session resolver, permitted projects and timer service. Site pairing derives that endpoint from the requesting tab's origin. The worker sends credentialed JSON requests using the browser's Forge session cookie.
 
 The tracker can send `{ type: "forge-time-tracking:connection-status" }` to check whether to show **Connect browser extension**. The extension replies with `{ connected: true }` only when the top-level page’s own `/api/extensions/time-tracking` URL matches the saved endpoint and Chrome still allows access. Otherwise it returns `{ connected: false }`. This check creates no pairing request and reads no timer data.
 
