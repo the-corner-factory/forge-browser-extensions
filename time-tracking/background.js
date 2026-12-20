@@ -194,11 +194,12 @@ async function observeTimer(read, runningFrom) {
   }
 }
 
-async function pollIndicator() {
+async function pollIndicator(expectedEndpoint) {
   await storageReady;
   const connection = connectionRevision;
   const { endpoint, statusUnsupported } = await chrome.storage.local.get(["endpoint", "statusUnsupported"]);
-  if (!endpoint || statusUnsupported || connection !== connectionRevision) return;
+  if (!endpoint || statusUnsupported || connection !== connectionRevision ||
+      (expectedEndpoint && expectedEndpoint !== endpoint)) return;
   try {
     await observeTimer(() => request(endpoint, { action: "status" }), result => result?.running);
   } catch (error) {
@@ -266,7 +267,8 @@ async function savePairings(pairings) {
 
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   const checking = message?.type === "forge-time-tracking:connection-status";
-  if ((!checking && message?.type !== "forge-time-tracking:connect") || Object.keys(message).length !== 1 ||
+  const changed = message?.type === "forge-time-tracking:timer-changed";
+  if ((!checking && !changed && message?.type !== "forge-time-tracking:connect") || Object.keys(message).length !== 1 ||
       sender.id || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) || sender.tab.id < 0) return;
   let endpoint;
   try {
@@ -276,7 +278,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   } catch { return; }
   queueConnectionWrite(async () => {
     await storageReady;
-    if (checking) {
+    if (checking || changed) {
       const { endpoint: configured } = await chrome.storage.local.get("endpoint");
       const connected = configured === endpoint &&
         await chrome.permissions.contains({ origins: [sitePermission(endpoint)] });
@@ -290,7 +292,16 @@ chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
     const nonce = crypto.randomUUID();
     await savePairings([...recent.slice(-31), { tabId: sender.tab.id, endpoint, nonce, expires: now + pairingLifetime }]);
     return { nonce };
-  }).then(reply, () => reply({}));
+  }).then(async result => {
+    // A website can invalidate its own timer, never supply its state or issue a stop.
+    if (changed && result.connected) {
+      await Promise.all([
+        chrome.storage.session.set({ timerChanged: crypto.randomUUID() }),
+        pollIndicator(endpoint),
+      ]);
+    }
+    reply(result);
+  }).catch(() => reply({}));
   return true;
 });
 

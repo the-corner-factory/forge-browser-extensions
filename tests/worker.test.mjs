@@ -703,3 +703,26 @@ test("workspace links resolve against the configured endpoint and reject a diffe
     assert.equal((await send("state", {}, popup)).ok, false);
   }
 });
+
+test("only the connected site can refresh the toolbar and popup after a website stop", async () => {
+  const change = { type: "forge-time-tracking:timer-changed" };
+  const before = requests.length;
+  assert.deepEqual(await propose(external, change), { connected: false });
+  storage.endpoint = customer + "/api/extensions/time-tracking";
+  assert.deepEqual(await propose(external, change), { connected: false });
+  grants.add(sitePermission(customer));
+  assert.equal(await propose({ ...external, frameId: 1 }, change), null);
+  assert.equal(await propose(external, { ...change, running: false }), null);
+  assert.equal(signals.timerChanged, undefined);
+  assert.equal(requests.length, before);
+  state.running = { version: "web", projectId: "p", taskName: "Planning" };
+  await propose(external, change);
+  assert.deepEqual(badge.icon, runningIcon);
+  const first = signals.timerChanged;
+  assert.ok(first);
+  state.running = null;
+  await propose(external, change);
+  assert.deepEqual(badge.icon, idleIcon);
+  assert.notEqual(signals.timerChanged, first);
+  assert.deepEqual(requests.slice(before).map(r => r.body), [{ action: "status" }, { action: "status" }]);
+});

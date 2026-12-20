@@ -4,7 +4,7 @@
 
 Open the Corner **C** in the Chromium toolbar to record time from any tab. Choose **Start timer** immediately, even with no project or task. Complete the task, project, one optional category and billable status inline while it runs. Changes save after a short pause, with optimistic feedback and retry if saving fails. Use **Pause** to save the interval and **Resume timer** to start another without counting the break. Create projects or categories inline when your site allows it. Open **Timesheet and reports** for completed entries and reporting. Use **Stop timer** to save the entry, or the trash icon beside it to delete the running entry and discard its tracked time. Deletion asks you to confirm the task. You can also switch to another task. On a GitHub issue, click **Start timer** to track its repository, issue number and title. The extension matches the repository name to a Forge project you can track. For example, `the-corner-factory/up4it` matches **Up4it**. GitHub Projects issue panes use the selected issue’s repository. When no project matches and you can create Forge projects, **Start timer** asks you to confirm creating a project named after the repository and tracking the issue on it. If another timer is running, the confirmation also names the timer that will stop. Multiple matches require choosing a project from the toolbar.
 
-Pin the Corner **C** to see a green dot in the icon’s upper-right corner while your timer runs. Starting or stopping from GitHub or the toolbar updates it immediately. While the popup is closed, the extension checks Forge about once a minute. Hover over the icon for its status. If Forge is unreachable, the badge clears until the next successful check.
+Pin the Corner **C** to see a green dot in the icon’s upper-right corner while your timer runs. Starting or stopping from GitHub, the toolbar or a connected website with timer notifications updates it immediately. While the popup is closed, the extension checks Forge about once a minute. Hover over the icon for its status. If Forge is unreachable, the badge clears until the next successful check.
 
 ### Install and connect
 
@@ -17,6 +17,8 @@ Connecting a different site replaces the current connection after the new site v
 Existing installations keep their previously configured Forge site. The toolbar remembers its project choice per endpoint and employee. Chromium must allow extension requests to carry the site's session cookie. [Chromium extension cookie behavior](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies#partitioning-and-samesite-behavior)
 
 ### Host contract
+
+After a successful timer change, send `{ type: "forge-time-tracking:timer-changed" }` from the connected top-level page. The extension checks the same origin and permission as the connection check, then refreshes the toolbar and open views from Forge. The message cannot start or stop a timer.
 
 Deploy the site's [Time Tracking extension adapter](https://github.com/the-factory-forge/forge-registry/blob/main/docs/time-tracking.md#browser-extension) at `/api/extensions/time-tracking` with the host's staff session resolver, permitted projects and timer service. Site pairing derives that endpoint from the requesting tab's origin. The worker sends credentialed JSON requests using the browser's Forge session cookie.
 

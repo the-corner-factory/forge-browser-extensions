@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. See [commit
 
 ## Unreleased
 
+* Refresh the toolbar and open popup when the connected website signals a timer change.
+
 * Choose or clear one category per timer. Creating a category replaces the selection.
 
 ## 0.0.1-rc.4 (2026-12-17)
