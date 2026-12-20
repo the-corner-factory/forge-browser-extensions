@@ -84,6 +84,7 @@ beforeEach(async () => {
     if (!loggedIn) return new Response(null, { status: 401 });
     if (body.action === "state") return Response.json(state);
     if (body.action === "status") return Response.json({ running: !!state.running });
+    if (body.action === "setFavorite" && body.actorId === state.actorId) return Response.json({ok:true});
     if (body.actorId !== state.actorId || body.expected !== (state.running?.version ?? null)) {
       return new Response(null, { status: 409 });
     }
@@ -96,8 +97,8 @@ beforeEach(async () => {
 });
 const start = { endpoint, actorId: "employee", expected: null, projectId: "p", taskName: "Prep proposal" };
 
-test("starts a free-form or unnamed timer in the toolbar and stops its reviewed revision", async () => {
-  for (const taskName of [start.taskName, ""]) {
+test("starts a free-form timer in the toolbar and stops its reviewed revision", async () => {
+  for (const taskName of [start.taskName, "Other work"]) {
     assert.deepEqual(await send("start", { ...start, taskName }, popup), { ok: true });
     assert.deepEqual(badge.icon, runningIcon);
     const current = await send("state", {}, popup);
@@ -628,11 +629,14 @@ test("stale, cancelled and expired requests preserve the current site; closing a
   assert.equal(requests.length, count);
 });
 
-test("v2 toolbar starts immediately, preserves exact text and updates all fields", async () => {
+test("v2 toolbar requires project and description, preserves exact text and updates all fields", async () => {
   const categories = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
   Object.assign(state, { apiVersion: 2, categories: categories.map((id, i) => ({ id, name: "Category " + i })), canDeleteRunning: true });
   assert.equal((await send("state", {}, popup)).apiVersion, 2);
-  const fields = { projectId: null, taskName: "", categoryIds: [], billable: false };
+  const fields = { projectId: start.projectId, taskName: "Planning", categoryIds: [], billable: false };
+  for (const invalid of [{ projectId: null }, { taskName: "  " }]) {
+    assert.equal((await send("start", { ...start, ...fields, ...invalid }, popup)).ok, false);
+  }
   assert.equal((await send("start", { ...start, ...fields }, popup)).ok, true);
   assert.deepEqual(requests.at(-1).body, { action: "start", actorId: "employee", expected: null, ...fields });
   state.running = { id: "entry", start: Date.now(), version: "v1", ...fields };
@@ -643,7 +647,7 @@ test("v2 toolbar starts immediately, preserves exact text and updates all fields
   assert.deepEqual(requests.at(-1).body, { action: "update", actorId: "employee", expected: "v1", ...fields, taskName: "  Exact text  ", categoryIds: [categories[0]] });
   state.running = { id: "entry", start: Date.now(), version: "v2", ...fields, taskName: edit.taskName, categoryIds: [categories[0]] };
   const exposed = await send("state", { repo }, github);
-  assert.equal(exposed.running.projectId, "__unassigned__");
+  assert.equal(exposed.running.projectId, fields.projectId);
   assert.equal(exposed.categories, undefined);
   assert.equal(exposed.running.categoryIds, undefined);
   assert.equal((await send("stop", { ...edit, expected: "v2" }, popup)).ok, true);
@@ -651,7 +655,7 @@ test("v2 toolbar starts immediately, preserves exact text and updates all fields
 });
 
 test("drafts persist locally per site and actor, validate fields and stay inaccessible to GitHub", async () => {
-  const draft = { version: 1, fields: { projectId: null, taskName: "Unfinished", categoryIds: [], billable: false }, entryId: null, baseVersion: null, pausedMs: null, projectName: "New project", categoryName: "", pendingAction: null };
+  const draft = { version: 1, fields: { projectId: null, taskName: "Unfinished", categoryIds: [], billable: false }, entryId: null, baseVersion: null, pendingAction: null };
   const scope = { endpoint, actorId: "employee" };
   const reads = requests.length;
   assert.equal((await send("saveDraft", { ...scope, draft }, popup)).ok, true);
@@ -702,6 +706,21 @@ test("workspace links resolve against the configured endpoint and reject a diffe
     state.workspaceUrl = workspaceUrl;
     assert.equal((await send("state", {}, popup)).ok, false);
   }
+});
+
+test("only the popup can read or change employee favorites", async () => {
+  const item = {projectId:"p", taskName:"Planning", categoryId:null, billable:false};
+  Object.assign(state, {apiVersion:2, categories:[], quickStarts:{last:item, favorites:[item]}});
+  const fields = {projectId:"p", taskName:"Planning", categoryIds:[], billable:false};
+  assert.deepEqual((await send("state",{},popup)).quickStarts, {last:fields,favorites:[fields]});
+  assert.equal((await send("state",{repo},github)).quickStarts, undefined);
+  const message = {endpoint,actorId:"employee",...fields,favorite:true};
+  assert.equal((await send("setFavorite",{...message,repo},github)).ok,false);
+  assert.equal((await send("setFavorite",{...message,actorId:"other"},popup)).ok,false);
+  assert.equal((await send("setFavorite",{...message,categoryIds:["bad"]},popup)).ok,false);
+  assert.equal((await send("setFavorite",message,popup)).ok,true);
+  assert.deepEqual(requests.at(-1).body,{action:"setFavorite",actorId:"employee",shortcut:item,favorite:true});
+  assert.equal(state.running,null);
 });
 
 test("only the connected site can refresh the toolbar and popup after a website stop", async () => {

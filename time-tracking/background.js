@@ -93,8 +93,20 @@ async function readState(endpoint) {
     workspaceUrl = target.href;
   }
   const { actorId, projects, running } = state;
+  let quickStarts;
+  if (modern && state.quickStarts) {
+    const readShortcut = ({projectId, taskName, categoryId, billable}) => {
+      const value = { projectId, taskName, categoryIds: categoryId === null ? [] : [categoryId], billable };
+      if (!validFields(value) || !validText(projectId, 250) || !validText(taskName, 250))
+        throw new Error("This endpoint returned invalid time shortcuts.");
+      return value;
+    };
+    const { last, favorites } = state.quickStarts;
+    quickStarts = { last: last && readShortcut(last), favorites: favorites.map(readShortcut) };
+  }
   return {
     actorId,
+    ...(quickStarts && { quickStarts }),
     canCreateProject: state.canCreateProject === true,
     canDeleteRunning: state.canDeleteRunning === true && !!running,
     projects: projects.map(({ id, name, allowBillable }) => ({ id, name, ...(modern && typeof allowBillable === "boolean" && { allowBillable }) })),
@@ -373,6 +385,16 @@ async function handle(message, sender) {
       return {};
     });
   }
+  if (popup && type === "setFavorite") {
+    const { actorId, projectId, taskName, categoryIds, billable, favorite } = message;
+    if (message.endpoint !== endpoint || !validText(actorId, 250) || !validFields(message) ||
+        !validText(projectId, 250) || !validText(taskName, 250) || typeof favorite !== "boolean")
+      throw new Error("Check the favorite and connection.");
+    const shortcut = { projectId, taskName, categoryId: categoryIds[0] ?? null, billable };
+    const result = await request(endpoint, { action: type, actorId, shortcut, favorite });
+    if (!result?.ok) throw new Error("Couldn't update favorites. Try again.");
+    return {};
+  }
   if (popup && ["createProject", "createCategory"].includes(type)) {
     if (message.endpoint !== endpoint || !validText(message.actorId, 250) || !validText(message.name, 250)) throw new Error("Check the new name and connection.");
     const state = await readState(endpoint);
@@ -404,8 +426,8 @@ async function handle(message, sender) {
   }
   const body = { action: type, actorId: message.actorId, expected: message.expected };
   if (starting) {
-    if (!creating && !(popup && message.projectId === null) && !validText(message.projectId, 250)) throw new Error("Choose a Forge project.");
-    if (typeof message.taskName !== "string" || message.taskName.length > 250 ||
+    if (!creating && !validText(message.projectId, 250)) throw new Error("Choose a Forge project.");
+    if (!validText(message.taskName, 250) ||
         (github && !message.taskName.toLowerCase().startsWith(repo.toLowerCase() + "#"))) {
       throw new Error("Check the task name and try again.");
     }
@@ -431,7 +453,7 @@ async function handle(message, sender) {
     body.taskName = message.taskName;
   }
   if (popup && (type === "update" || message.categoryIds !== undefined || message.billable !== undefined)) {
-    if (!validFields(message)) throw new Error("Check the timer fields and categories.");
+    if (!validFields(message) || !validText(message.projectId, 250) || !validText(message.taskName, 250)) throw new Error("Check the timer fields and categories.");
     Object.assign(body, { projectId: message.projectId, taskName: message.taskName, categoryIds: message.categoryIds, billable: message.billable });
   }
   const mutation = ++lastMutation;

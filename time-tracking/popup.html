@@ -31,9 +31,9 @@
           placeholder="https://forge.example.com/api/extensions/time-tracking">
         <p id="endpoint-help" class="hint">Sign in to Forge in this browser to track time.</p>
         <div class="actions">
-          <button id="connect" type="submit" class="primary">Connect</button>
-          <button id="cancel" type="button" hidden>Cancel</button>
           <button id="disconnect" type="button" class="quiet danger" hidden>Disconnect</button>
+          <button id="cancel" type="button" hidden>Cancel</button>
+          <button id="connect" type="submit" class="primary">Connect</button>
         </div>
       </form>
 
@@ -58,21 +58,21 @@
         </section>
         <form id="entry">
           <h2>New timer</h2>
-          <p class="hint">This site requires a project to start a timer.</p>
+          <p class="hint">This site requires a project and description to start a timer.</p>
           <label for="project-choice">Project</label>
           <select id="project-choice" required disabled>
             <option value="">Choose a project</option>
           </select>
-          <label for="task">Task <span class="hint">(optional)</span></label>
-          <input id="task" maxlength="250" autocomplete="off" disabled>
+          <label for="task">Description</label>
+          <input id="task" required maxlength="250" autocomplete="off" disabled>
           <button id="switch-timer" type="submit" class="primary" disabled hidden>Switch timer</button>
         </form>
         <section id="review" aria-labelledby="review-heading" hidden>
           <h2 id="review-heading">Switch timers?</h2>
           <p id="review-text"></p>
-          <div class="actions">
-            <button id="confirm" class="primary" type="button">Switch timers</button>
+          <div id="review-actions" class="actions">
             <button id="keep" type="button">Keep current timer</button>
+            <button id="confirm" class="primary" type="button">Switch timers</button>
           </div>
         </section>
         </div>
@@ -83,39 +83,61 @@
                 <h2 id="inline-heading">Timer</h2>
                 <output id="inline-clock" aria-label="Elapsed time">00:00:00</output>
               </div>
-              <div class="timer-actions">
-                <button id="inline-toggle" type="button" class="primary" disabled>Start timer</button>
-                <button id="inline-pause" type="button" hidden>Pause</button>
-              </div>
+              <button type="button" id="inline-star" class="star quiet" aria-label="Add to favorites" hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none" aria-hidden="true">
+                  <path d="m12 2 3.1 6.4 7 1-5.05 4.95 1.2 7L12 18l-6.25 3.35 1.2-7L1.9 9.4l7-1z"/>
+                </svg>
+              </button>
+              <label id="inline-billing" class="check" hidden><input id="inline-billable" type="checkbox">Billable</label>
+              <button id="inline-toggle" type="button" class="primary" aria-label="Start timer" title="Start timer" disabled>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path d="M6 5.5Q6 2.5 8.6 4L16.1 8.4Q18.7 10 16.1 11.6L8.6 16Q6 17.5 6 14.5Z"/>
+                  <rect x="3" y="3" width="14" height="14" rx="2"/>
+                </svg>
+              </button>
             </div>
-            <label for="inline-task">Description <span class="hint">(optional)</span></label>
-            <input id="inline-task" maxlength="250" autocomplete="off" placeholder="What are you working on?">
-            <label for="inline-project">Project</label>
-            <select id="inline-project"><option value="">No project</option></select>
-            <details id="inline-create-project" class="disclosure" hidden>
-              <summary>New project</summary>
-              <label for="inline-project-name">Project name</label>
-              <div class="create-row"><input id="inline-project-name" maxlength="250" autocomplete="off"><button id="inline-project-create" type="button">Create</button></div>
-            </details>
-            <label id="inline-billing" class="check" hidden><input id="inline-billable" type="checkbox">Billable</label>
+            <div id="inline-shortcuts" hidden>
+              <div id="inline-last"></div>
+              <section id="inline-favorites" aria-label="Favorites"></section>
+            </div>
+            <template id="inline-shortcut">
+              <div class="shortcut">
+                <button type="button" class="star quiet"></button>
+                <button type="button" class="track-again quiet">
+                  <span><strong></strong><small></small></span>
+                  <span class="shortcut-play" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
+                      <path d="M6 5.5Q6 2.5 8.6 4L16.1 8.4Q18.7 10 16.1 11.6L8.6 16Q6 17.5 6 14.5Z"/>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </template>
+            <label for="inline-task">Description <span class="danger" aria-hidden="true">*</span></label>
+            <input id="inline-task" required maxlength="250" autocomplete="off" placeholder="What are you working on?">
+            <label for="inline-project">Project <span class="danger" aria-hidden="true">*</span></label>
+            <button id="inline-project" class="picker" type="button" aria-haspopup="dialog">Choose a project</button>
             <div id="inline-categories">
-              <label for="inline-category">Category</label>
-              <select id="inline-category"><option value="">Uncategorized</option></select>
-              <details id="inline-create-category" class="disclosure" hidden>
-                <summary>New category</summary>
-                <label for="inline-category-name">Category name</label>
-                <div class="create-row"><input id="inline-category-name" maxlength="250" autocomplete="off"><button id="inline-category-create" type="button">Create</button></div>
-              </details>
+              <label for="inline-category">Tag</label>
+              <button id="inline-category" class="picker" type="button" aria-haspopup="dialog">No tag</button>
             </div>
             <div class="actions inline-secondary">
               <button id="inline-delete" type="button" class="quiet danger" hidden>Delete</button>
-              <button id="inline-save" type="submit" hidden>Save</button>
+              <button id="inline-discard" type="button" class="quiet danger" hidden>Discard draft</button>
             </div>
           </form>
-          <div id="inline-recovery" hidden><p>Recovered draft. Review before saving.</p><div class="actions"><button id="inline-restore" type="button">Save changes</button><button id="inline-discard" type="button">Discard draft</button></div></div>
+          <dialog id="inline-picker" closedby="any" aria-labelledby="inline-picker-title">
+            <div class="field-heading">
+              <h2 id="inline-picker-title"></h2>
+              <button id="inline-picker-close" class="close" type="button" aria-label="Close">×</button>
+            </div>
+            <input id="inline-search" type="search" maxlength="250" autocomplete="off" autofocus>
+            <div id="inline-results"></div>
+            <p id="inline-empty" role="status" hidden>No matches found</p>
+          </dialog>
           <section id="inline-delete-review" hidden><p>Delete this entry and discard its tracked time?</p><div class="actions"><button id="inline-delete-confirm" type="button" class="danger">Delete entry</button><button id="inline-delete-cancel" type="button">Cancel</button></div></section>
           <p id="inline-status" role="status"></p><button id="inline-retry" type="button" hidden>Retry</button>
-          <a id="inline-open-site" target="_blank" rel="noopener noreferrer">Timesheet and reports</a>
+          <a id="inline-open-site" target="_blank" rel="noopener noreferrer"></a>
         </section>
       </section>
 

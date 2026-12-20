@@ -61,7 +61,7 @@ function showStatus(message = "", canRetry = false) {
 }
 
 function controls() {
-  inlineTracker?.setAvailable(verified && !loading);
+  inlineTracker?.setAvailability(verified, loading);
   for (const control of settings.elements) control.disabled = saving;
   edit.disabled = saving;
   picker.disabled = saving || !state?.projects.length;
@@ -69,13 +69,13 @@ function controls() {
   const running = !!state?.running;
   toggle.textContent = running ? "Stop timer" : "Start timer";
   toggle.setAttribute("data-running", String(running));
-  toggle.disabled = !state || (!running && !picker.value);
+  toggle.disabled = !state || (!running && (!picker.value || !task.value.trim()));
   // Keep keyboard focus on the toggle during the write and its verification.
   toggle.setAttribute("aria-disabled", String(toggle.disabled || saving || !verified));
   deleteRunning.hidden = !running || !state.canDeleteRunning;
   deleteRunning.disabled = deleteRunning.hidden || saving || !verified;
   switchTimer.hidden = !running;
-  switchTimer.disabled = saving || !verified || !picker.value;
+  switchTimer.disabled = saving || !verified || !picker.value || !task.value.trim();
   byId("confirm").disabled = saving || !verified;
   workspace.setAttribute("aria-busy", String(loading || saving));
 }
@@ -136,7 +136,7 @@ async function refresh(notice = "") {
   loading = true;
   verified = false;
   controls();
-  showStatus("Loading timer…");
+  if (!state) showStatus("Loading timer…");
   try {
     const next = await request({ type: "state" });
     if (currentRevision !== revision) return;
@@ -256,20 +256,13 @@ function mutation(type) {
   return { type, endpoint, actorId: state.actorId, expected: state.running?.version ?? null };
 }
 
-const timerNotices = {
-  start: ["Starting timer…", "Timer started."],
-  stop: ["Stopping timer…", "Timer stopped."],
-  deleteRunning: ["Deleting entry…", "Entry deleted."],
-};
-
 async function saveTimer(message) {
   if (saving || !verified) return;
   saving = true;
   closeReview();
   controls();
-  const [inProgress, success] = timerNotices[message.type];
-  showStatus(inProgress);
-  let notice = success;
+  showStatus();
+  let notice = "";
   try {
     await request(message);
     if (message.type === "start") {
@@ -294,9 +287,12 @@ function reviewAction(message) {
   const deleting = message.type === "deleteRunning";
   const current = [byId("project").textContent, state.running.taskName || "Untitled task"].filter(Boolean).join(" · ");
   byId("review-heading").textContent = deleting ? "Delete running entry?" : "Switch timers?";
-  byId("confirm").textContent = deleting ? "Delete entry" : "Switch timers";
-  byId("confirm").className = deleting ? "danger" : "primary";
-  byId("keep").textContent = deleting ? "Cancel" : "Keep current timer";
+  const confirm = byId("confirm");
+  const keep = byId("keep");
+  byId("review-actions").replaceChildren(...(deleting ? [confirm, keep] : [keep, confirm]));
+  confirm.textContent = deleting ? "Delete entry" : "Switch timers";
+  confirm.className = deleting ? "danger" : "primary";
+  keep.textContent = deleting ? "Cancel" : "Keep current timer";
   if (deleting) {
     byId("review-text").textContent = `Delete “${current}” and discard its tracked time?`;
   } else {
@@ -305,12 +301,12 @@ function reviewAction(message) {
   }
   entry.hidden = true;
   review.hidden = false;
-  byId("keep").focus();
+  keep.focus();
 }
 
 entry.addEventListener("submit", event => {
   event.preventDefault();
-  if (saving || !verified || !state || !picker.value) return;
+  if (saving || !verified || !state || !picker.value || !task.value.trim()) return;
   const message = { ...mutation("start"), projectId: picker.value, taskName: task.value };
   if (!state.running) return saveTimer(message);
   reviewAction(message);
@@ -337,7 +333,7 @@ toggle.addEventListener("click", () => {
   if (state.running) return saveTimer(mutation("stop"));
   entry.requestSubmit();
 });
-entry.addEventListener("input", () => { entryEdited = true; });
+entry.addEventListener("input", () => { entryEdited = true; controls(); });
 picker.addEventListener("change", controls);
 byId("retry").addEventListener("click", () => workspace.hidden ? initialize() : refresh());
 

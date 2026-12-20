@@ -6,7 +6,11 @@ All notable changes to this project will be documented in this file. See [commit
 
 * Refresh the toolbar and open popup when the connected website signals a timer change.
 
-* Choose or clear one category per timer. Creating a category replaces the selection.
+* Star tasks and start or switch to favorites or the last completed task from the popup on sites with shared shortcuts.
+
+* Require a project and description. Remove pause and resume.
+
+* Choose one tag per timer or clear it. Create projects and tags directly from search.
 
 ## 0.0.1-rc.4 (2026-12-17)
 

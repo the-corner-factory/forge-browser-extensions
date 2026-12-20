@@ -18,10 +18,7 @@ export function validDraft(value) {
     validFields(value.fields) &&
     (value.entryId === null || text(value.entryId)) &&
     (value.baseVersion === null || text(value.baseVersion, 8192)) &&
-    (value.pausedMs === null || (Number.isFinite(value.pausedMs) && value.pausedMs >= 0)) &&
-    text(value.projectName) &&
-    text(value.categoryName) &&
-    [null, "start", "update", "stop", "pause"].includes(value.pendingAction)
+    [null, "start", "update", "stop"].includes(value.pendingAction)
   );
 }
 export const draftKey = (endpoint, actorId) => "draft:" + JSON.stringify([endpoint, actorId]);

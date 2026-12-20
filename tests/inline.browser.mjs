@@ -14,7 +14,7 @@ const { chromium } = await import(pathToFileURL(playwright).href);
 const endpoint = base + "/api/extensions/time-tracking";
 
 await test(
-  "real extension: empty start, inline fields, drafts, conflicts, pause and site sync",
+  "real extension: required fields, drafts, conflicts and site sync",
   { timeout: 120000 },
   async (t) => {
     const root = await mkdtemp("/private/tmp/forge-timer-e2e-");
@@ -61,7 +61,7 @@ await test(
       popup.on("pageerror", (error) => errors.push(error.message));
       await popup.goto(popupUrl);
       await popup.locator("#inline-workspace").waitFor({ state: "visible" });
-      await until(() => popup.locator("#inline-toggle").isEnabled(), Boolean, "popup available");
+      await until(() => popup.locator("#inline-task").isEnabled(), Boolean, "popup available");
     }
     const rpc = (message) =>
       popup.evaluate((message) => chrome.runtime.sendMessage(message), message);
@@ -83,9 +83,31 @@ await test(
     assert.equal(state.running, null, "the demo account must be idle before the test");
     await popup.reload();
     await popup.locator("#inline-toggle").waitFor();
-    await until(() => popup.locator("#inline-toggle").isEnabled(), Boolean, "empty start enabled");
+    await until(() => popup.locator("#inline-task").isEnabled(), Boolean, "form ready");
     assert.equal(await popup.locator("#inline-task").inputValue(), "");
-    assert.equal(await popup.locator("#inline-project").inputValue(), "");
+    async function choose(kind, name) {
+      await popup.locator("#inline-" + kind).click();
+      const dialog = popup.locator("#inline-picker");
+      const search = dialog.getByRole("searchbox");
+      await search.fill(name.toUpperCase());
+      assert.equal(await dialog.getByRole("button", { name: /^\+ Create/ }).count(), 0);
+      await dialog.getByRole("button", { name, exact: true }).first().click();
+      await dialog.waitFor({ state: "hidden" });
+    }
+    assert.equal(await popup.locator("#inline-project").textContent(), "Choose a project");
+    async function checkIncompleteStart() {
+      await popup.locator("#inline-toggle").click();
+      assert.equal(await popup.evaluate(() => document.activeElement.id), "inline-task");
+      assert.equal((await current()).running, null);
+    }
+    await checkIncompleteStart();
+    await popup.locator("#inline-task").fill("Planning");
+    await checkIncompleteStart();
+    const initial = state.projects[0];
+    await choose("project", initial.name);
+    await popup.locator("#inline-task").fill("   ");
+    await checkIncompleteStart();
+    await popup.locator("#inline-task").fill("Planning");
     await popup.evaluate(() => {
       const original = chrome.runtime.sendMessage.bind(chrome.runtime);
       chrome.runtime.sendMessage = async (message) => {
@@ -108,44 +130,44 @@ await test(
       "newer typing retained and saved after start",
     );
     const original = state.running;
-    assert.equal(original.projectId, null);
-    assert.equal(original.billable, false);
-    await popup.locator("#inline-create-category > summary").click();
+    assert.equal(original.projectId, initial.id);
+    assert.equal(original.billable, initial.allowBillable !== false);
+    assert.equal(await popup.getByRole("combobox", { name: "Tag", exact: true }).count(), 1);
     const suffix = Date.now().toString(36);
     const names = ["Design " + suffix, "General " + suffix];
     for (const name of names) {
-      await popup.locator("#inline-category-name").fill(name);
-      await popup.locator("#inline-category-create").click();
+      await popup.locator("#inline-category").click();
+      await popup.locator("#inline-search").fill("  " + name + "  ");
+      await popup.getByRole("button", { name: `+ Create “${name}”` }).click();
       await until(
         current,
         (s) => s.categories.some((c) => c.name === name && s.running?.categoryIds.includes(c.id)),
-        "tag creation and assignment while running without a project",
+        "tag creation and assignment while running",
       );
     }
     state = await current();
     assert.equal(state.running.id, original.id);
-    assert.equal(state.running.projectId, null);
-    const category = popup.locator("#inline-category");
+    assert.equal(state.running.projectId, initial.id);
     const first = state.categories.find((c) => c.name === names[0]);
     const second = state.categories.find((c) => c.name === names[1]);
     assert.deepEqual(state.running.categoryIds, [second.id]);
-    await category.selectOption("");
+    await choose("category", "No tag");
     await until(current, (s) => s.running?.categoryIds.length === 0, "clear category");
-    await category.selectOption(first.id);
+    await choose("category", first.name);
     await until(current, (s) => s.running?.categoryIds[0] === first.id, "replace category");
     await popup.screenshot({ path: root + "/running-popup.png" });
     const project = state.projects.find((p) => p.allowBillable);
     assert.ok(project, "seeded customer project");
-    await popup.locator("#inline-project").selectOption(project.id);
+    await choose("project", project.name);
     state = await until(current, (s) => s.running?.projectId === project.id, "inline project save");
     assert.equal(state.running.id, original.id);
     assert.equal(state.running.start, original.start);
     assert.equal(state.running.billable, true);
     await popup.locator("#inline-billable").uncheck();
     await until(current, (s) => s.running?.billable === false, "billable edit");
-    await popup.locator("#inline-create-project > summary").click();
-    await popup.locator("#inline-project-name").fill("General work " + suffix);
-    await popup.locator("#inline-project-create").click();
+    await popup.locator("#inline-project").click();
+    await popup.locator("#inline-search").fill("General work " + suffix);
+    await popup.locator("#inline-search").press("Enter");
     state = await until(
       current,
       (s) =>
@@ -229,7 +251,7 @@ await test(
       200,
     );
     await popup.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await popup.locator("#inline-recovery").waitFor({ state: "visible" });
+    await popup.locator("#inline-discard").waitFor({ state: "visible" });
     await delay(600);
     assert.equal(
       (await current()).running.taskName,
@@ -237,31 +259,15 @@ await test(
       "refresh must not silently rebase a dirty draft",
     );
     assert.equal(await popup.locator("#inline-task").inputValue(), draftText);
-    await popup.locator("#inline-restore").click();
+    draftText += "edited";
+    await popup.locator("#inline-task").fill(draftText);
     state = await until(
       current,
       (s) => s.running?.taskName === draftText,
-      "explicit review after external refresh",
+      "autosave resumes on edit after external refresh",
     );
 
-    const pausedCategories = [...state.running.categoryIds];
-    await popup.locator("#inline-pause").click();
-    await until(current, (s) => !s.running, "pause commits work");
-    await until(
-      () => popup.locator("#inline-toggle").textContent(),
-      (s) => s === "Resume timer",
-      "paused state rendered",
-    );
-    await popup.close();
-    await delay(400);
-    await open();
-    assert.equal(await popup.locator("#inline-toggle").textContent(), "Resume timer");
-    assert.equal(await popup.locator("#inline-task").inputValue(), draftText);
-    await popup.locator("#inline-toggle").click();
-    state = await until(current, (s) => !!s.running, "resume");
-    assert.notEqual(state.running.id, original.id);
-    assert.ok(state.running.start > original.start);
-    assert.deepEqual(state.running.categoryIds, pausedCategories);
+    assert.equal(await popup.locator("#inline-pause").count(), 0);
     const unfinished = "  Recovered before debounce  ";
     await popup.locator("#inline-task").fill(unfinished);
     await until(
@@ -271,15 +277,15 @@ await test(
     );
     await popup.close();
     await open();
-    await popup.locator("#inline-recovery").waitFor({ state: "visible" });
+    await popup.locator("#inline-discard").waitFor({ state: "visible" });
     assert.equal(await popup.locator("#inline-task").inputValue(), unfinished);
     assert.equal(
       (await current()).running.taskName,
       draftText,
       "reopening never replays the draft",
     );
-    await popup.locator("#inline-restore").click();
-    await until(current, (s) => s.running?.taskName === unfinished, "reviewed recovery saves");
+    await popup.locator("#inline-task").fill(unfinished + "edited");
+    await until(current, (s) => s.running?.taskName === unfinished + "edited", "editing resumes autosave");
     await popup.locator("#inline-delete").click();
     await popup.locator("#inline-delete-cancel").click();
     assert.ok((await current()).running, "cancel deletion preserves entry");
@@ -291,8 +297,11 @@ await test(
     const tracker = site.getByRole("form", { name: "Time tracking", exact: true });
     await tracker.waitFor();
     assert.equal(await tracker.getByLabel("Task name", { exact: true }).inputValue(), "");
+    await tracker.getByLabel("Task name", { exact: true }).fill("Site work");
+    await tracker.getByRole("button", {name:/^Project:/}).click();
+    await site.getByRole("option", {name:project.name}).first().click();
     await tracker.getByRole("button", { name: "Start timer", exact: true }).click();
-    await until(current, (s) => !!s.running, "website also starts empty");
+    await until(current, (s) => !!s.running, "website starts timer");
     await popup.bringToFront();
     await popup.evaluate(() => window.dispatchEvent(new Event("focus")));
     await until(

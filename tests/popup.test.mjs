@@ -63,6 +63,7 @@ test("denied refresh erases the old employee's timer, draft and confirmation", a
   const ui = await popup();
   ui.draft();
   ui.review();
+  assert.deepEqual(ui.element("review-actions").options, [ui.element("keep"), ui.element("confirm")]);
   assert.equal(ui.element("review").hidden, false);
   await ui.refresh(denied);
   for (const id of ["project", "current", "review-text"]) assert.equal(ui.element(id).textContent, "");
@@ -181,6 +182,7 @@ test("deleting names the running entry, preserves the draft and writes only afte
   await ui.click("delete-running");
   assert.equal(ui.element("review").hidden, false);
   assert.equal(ui.element("confirm").textContent, "Delete entry");
+  assert.deepEqual(ui.element("review-actions").options, [ui.element("confirm"), ui.element("keep")]);
   assert.match(ui.element("review-text").textContent, /web.*Employee A's timer/);
   await ui.click("keep");
   assert.equal(ui.element("review").hidden, true);
@@ -193,7 +195,7 @@ test("deleting names the running entry, preserves the draft and writes only afte
   assert.equal(ui.element("delete-running").hidden, true);
   assert.equal(ui.element("timer-toggle").textContent, "Start timer");
   assert.equal(ui.element("task").value, "A private draft");
-  assert.equal(ui.element("status").textContent, "Entry deleted.");
+  assert.equal(ui.element("status").textContent, "");
 });
 
 test("a changed timer or lost permission invalidates the reviewed deletion", async () => {

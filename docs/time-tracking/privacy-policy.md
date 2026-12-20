@@ -12,7 +12,9 @@ Your browser uses your existing Forge sign-in cookie to authenticate requests to
 
 When a site requests a connection, the extension records the site's address and a short-lived request identifier in your browser so you can review the site before granting access. The requesting page receives only the request identifier. After you confirm, the extension checks your Forge session on that site and saves the verified server address. Project preferences are also saved in your browser. Timer requests go to the Forge server you choose. The extension includes no advertising or analytics service. Your Forge server operator manages stored time entries and access to them.
 
-The popup saves unfinished timer details and pause information in your browser so you can recover them when you reopen it. It keeps drafts separate for each site and account. The GitHub integration cannot read these drafts.
+On supported sites, the popup reads your last completed task and favorites. Starring or unstarring sends the description, project, tag and billing choice to your Forge server for your employee account. The extension does not expose these shortcuts to GitHub.
+
+The popup saves unfinished timer details in your browser so you can recover them when you reopen it. It keeps drafts separate for each site and account. The GitHub integration cannot read these drafts.
 
 A site can ask whether the extension is connected to its own time tracking endpoint. It receives only a yes or no answer. The extension checks this in your browser without sending a request to your Forge server or sharing the address of any other site.
 
