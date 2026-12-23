@@ -745,3 +745,23 @@ test("only the connected site can refresh the toolbar and popup after a website 
   assert.notEqual(signals.timerChanged, first);
   assert.deepEqual(requests.slice(before).map(r => r.body), [{ action: "status" }, { action: "status" }]);
 });
+
+test("GitHub presence sends only the issue key and actor and returns names only", async () => {
+  state.canReadIssueTrackers = true;
+  const repo = "acme/site";
+  const current = await send("state", { repo });
+  assert.equal(current.canReadIssueTrackers, true);
+  const query = { repo, issue: repo + "#12", endpoint, actorId: current.actorId };
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push([url, JSON.parse(init.body)]);
+    return Response.json({ names: ["Alex"], start: 123, hours: 2 });
+  };
+  assert.equal((await send("issueTrackers", { ...query, issue: "other/site#12" })).ok, false);
+  assert.equal((await send("issueTrackers", { ...query, endpoint: "https://other.test" })).ok, false);
+  assert.equal((await send("issueTrackers", query, popup)).ok, false);
+  assert.deepEqual(await send("issueTrackers", query), { ok: true, names: ["Alex"] });
+  assert.deepEqual(calls, [[endpoint, { action: "issueTrackers", actorId: "employee", issue: "acme/site#12" }]]);
+  globalThis.fetch = async () => Response.json({ names: [{ name: "Alex", hours: 2 }] });
+  assert.equal((await send("issueTrackers", query)).ok, false);
+});

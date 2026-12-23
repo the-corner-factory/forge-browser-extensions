@@ -76,7 +76,13 @@ function mountIssueTimer() {
       section { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font: 13px/1.45 system-ui, sans-serif; color: var(--fgColor-default, CanvasText); }
       button { font: inherit; color: inherit; background: var(--button-default-bgColor-rest, ButtonFace); border: 1px solid var(--borderColor-default, GrayText); border-radius: 6px; min-height: 28px; padding: 2px 8px; max-width: 100%; }
       button:enabled { cursor: pointer; }
-      .timer-action { display: inline-flex; align-items: center; gap: .35rem; margin-inline-start: auto; }
+      .row { display: flex; align-items: center; position: relative; width: 100%; min-width: 0; gap: 8px; font-size: 12px; }
+      .trackers { display: flex; align-items: center; min-width: 0; gap: 5px; white-space: nowrap; color: var(--fgColor-muted, GrayText); }
+      .trackers[hidden] { display: none; }
+      .trackers::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fgColor-success, #3fb950); }
+      .names { overflow: hidden; text-overflow: ellipsis; color: var(--fgColor-default, CanvasText); font-weight: 600; }
+      .trackers:is(:hover, :focus-visible)::after { content: attr(aria-label); position: absolute; bottom: calc(100% + 5px); left: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; color: var(--fgColor-onEmphasis, Canvas); background: var(--bgColor-emphasis, CanvasText); border-radius: 6px; padding: 4px 8px; z-index: 1; }
+      .timer-action { display: inline-flex; flex: none; white-space: nowrap; padding: 3px 7px; align-items: center; gap: .35rem; margin-inline-start: auto; }
       button:disabled, [role="status"] { color: var(--fgColor-muted, GrayText); }
       :focus-visible { outline: 2px solid var(--focus-outlineColor, Highlight); outline-offset: 2px; }
       [role="status"] { flex-basis: 100%; overflow-wrap: anywhere; }
@@ -84,13 +90,18 @@ function mountIssueTimer() {
       [role="status"]:empty { display: none; }
     </style>
     <section aria-label="Forge time tracking">
-      <button class="timer-action" type="button" aria-label="Start timer in Forge"><img src="${chrome.runtime.getURL("icons/corner-32.png")}" alt="" width="16" height="16"><span aria-hidden="true"></span> <strong></strong></button>
+      <div class="row">
+        <span class="trackers" role="group" tabindex="0" hidden><b class="names"></b><span class="verb"></span></span>
+        <button class="timer-action" type="button" aria-label="Start timer in Forge"><img src="${chrome.runtime.getURL("icons/corner-32.png")}" alt="" width="16" height="16"><span aria-hidden="true"></span> <strong></strong></button>
+      </div>
       <span role="status" aria-live="polite"></span>
     </section>`;
   const action = shadow.querySelector("button");
   const symbol = action.querySelector("span");
   const caption = action.querySelector("strong");
   const status = shadow.querySelector('[role="status"]');
+  const trackers = shadow.querySelector(".trackers");
+  let poll;
   let issue = null;
   let state = null;
   let request = 0;
@@ -116,7 +127,41 @@ function mountIssueTimer() {
     status.textContent = message || (needsMatch ? state.projectMatchError : "");
   }
 
+  function hideTrackers() {
+    if (poll) clearTimeout(poll);
+    trackers.hidden = true;
+  }
+
+  async function refreshTrackers(revision) {
+    if (!state?.canReadIssueTrackers || document.hidden) return hideTrackers();
+    const { endpoint, actorId } = state;
+    let names;
+    try {
+      const result = await chrome.runtime.sendMessage({
+        type: "issueTrackers", repo: issue.repo, issue: issue.key, endpoint, actorId,
+      });
+      if (result?.ok) names = result.names;
+    } catch {
+      // Presence is optional. A failed read must never disable the timer.
+    }
+    if (revision !== request) return;
+    hideTrackers();
+    if (document.hidden) return;
+    if (names?.length) {
+      const list = new Intl.ListFormat("en").format(names);
+      const verb = names.length === 1 ? "is tracking" : "are tracking";
+      shadow.querySelector(".names").textContent = list;
+      shadow.querySelector(".verb").textContent = verb;
+      trackers.setAttribute("aria-label", list + " " + verb);
+      trackers.hidden = false;
+    }
+    poll = setTimeout(() => {
+      if (revision === request) void refreshTrackers(revision);
+    }, 60000);
+  }
+
   function reset() {
+    hideTrackers();
     state = null;
     loading = false;
   }
@@ -134,12 +179,15 @@ function mountIssueTimer() {
           transient: result?.transient === true,
         });
       }
+      if (state?.actorId !== result.actorId) hideTrackers();
       state = result;
+      void refreshTrackers(revision);
       loading = false;
       render(message);
     } catch (error) {
       if (revision !== request) return;
       loading = false;
+      hideTrackers();
       if (!error.transient) reset();
       render(error.message || "Unable to load the Forge timer. Check the extension settings.", true);
     }
@@ -231,7 +279,7 @@ function mountIssueTimer() {
     if (before && before === issue?.key && !document.hidden) void refresh();
   }
   window.addEventListener("focus", refreshVisible);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshVisible(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hideTrackers(); else refreshVisible(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "session" || !issue || (!changes.timerChanged && !changes.site)) return;
     if (changes.site) {

@@ -92,29 +92,39 @@ test("creating a project requires confirmation naming the new project, issue and
 test("one timer replaces legacy controls and retries without starting a timer", async () => {
   const { page } = fixture();
   function createElement() {
-    const nodes = { span: {}, strong: {} };
+    const nodes = { span: {}, strong: {}, ".names": {}, ".verb": {},
+      ".trackers": { setAttribute(name, value) { this[name] = value; } },
+    };
     const button = {
       querySelector: selector => nodes[selector],
       setAttribute(name, value) { this[name] = value; },
       addEventListener(name, handler) { this[name] = handler; },
     };
     const status = {};
-    const shadow = { querySelector: selector => selector === "button" ? button : status };
+    const shadow = { querySelector: selector => selector === "button" ? button : nodes[selector] ?? status };
     return { button, nodes, attachShadow: () => shadow };
   }
   const legacy = { id: "forge-github-timer", style: {} };
   const hosts = [legacy];
   const sidebar = { append(host) { hosts.push(host); host.parentElement = this; } };
   const requests = [];
+  let poll;
+  let names = ["Elias Borrajo"];
   const runtime = {
     getURL: path => path,
-    async sendMessage({ type }) {
+    async sendMessage({ type, issue }) {
+      if (type === "issueTrackers") {
+        assert.equal(issue, "acme/app#42");
+        return { ok: true, names };
+      }
       requests.push(type);
       return requests.length === 1 ? { ok: false, transient: true, error: "Unavailable" }
-        : { ok: true, projects: [], projectId: "1" };
+        : { ok: true, projects: [], projectId: "1", canReadIssueTrackers: true };
     },
   };
   const ui = vm.createContext({
+    setTimeout(fn, ms) { assert.equal(ms, 60000); poll = fn; return 1; },
+    clearTimeout() { poll = null; },
     URL, location: { href: "https://github.com/acme/app/issues/42" },
     document: {
       createElement,
@@ -143,4 +153,16 @@ test("one timer replaces legacy controls and retries without starting a timer", 
   await button.click({ isTrusted: true });
   assert.deepEqual(requests, ["state", "state"]);
   assert.equal(nodes.strong.textContent, "Start timer");
+  const trackers = nodes[".trackers"];
+  assert.equal(trackers.hidden, false);
+  assert.equal(trackers["aria-label"], "Elias Borrajo is tracking");
+  names = ["Alex", "Jo"];
+  poll();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(trackers["aria-label"], "Alex and Jo are tracking");
+  names = [];
+  poll();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(trackers.hidden, true);
+  assert.equal(button.disabled, false);
 });

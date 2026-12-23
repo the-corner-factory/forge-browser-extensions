@@ -4,6 +4,8 @@ The Corner Factory SA provides The Corner Factory: Time Tracking browser extensi
 
 ## Data used to track time
 
+When you view a GitHub issue with a connected server that supports teammate tracking, the extension sends the repository owner, repository name, issue number and your employee identifier to that server. It repeats the check about once a minute while the tab is visible. People with project access can see the names of teammates tracking that issue. The lookup returns no hours, start times or descriptions.
+
 The extension reads your current timer, user identifier and accessible projects and categories from that server. When you start or edit a timer from the toolbar, it sends the timer details you save, such as the project, description, tags and billable status. If you create a project or tag in the popup, the extension sends its name to your Forge server. When you start a timer from GitHub, the task includes the repository name, issue number and issue title. The extension also sends timer actions and the current entry's revision so the server can apply changes to the correct entry.
 
 Your browser uses your existing Forge sign-in cookie to authenticate requests to your chosen server. The extension periodically asks that server whether a timer is running so it can update the toolbar icon.

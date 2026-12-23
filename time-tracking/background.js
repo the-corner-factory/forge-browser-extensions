@@ -107,6 +107,7 @@ async function readState(endpoint) {
   return {
     actorId,
     ...(quickStarts && { quickStarts }),
+    ...(state.canReadIssueTrackers === true && { canReadIssueTrackers: true }),
     canCreateProject: state.canCreateProject === true,
     canDeleteRunning: state.canDeleteRunning === true && !!running,
     projects: projects.map(({ id, name, allowBillable }) => ({ id, name, ...(modern && typeof allowBillable === "boolean" && { allowBillable }) })),
@@ -405,12 +406,24 @@ async function handle(message, sender) {
   const repo = github ? message.repo : null;
   if (github && (!validText(repo, 250) || !repoPattern.test(repo))) throw new Error("Invalid GitHub repository.");
 
+  if (github && type === "issueTrackers") {
+    const { actorId, issue } = message;
+    if (message.endpoint !== endpoint || !validText(actorId, 250) || !validText(issue, 250) ||
+        !issue.startsWith(repo + "#") || !/^[1-9]\d*$/.test(issue.slice(repo.length + 1))) {
+      throw new Error("Invalid GitHub issue.");
+    }
+    const { names } = await request(endpoint, { action: type, actorId, issue });
+    if (revision !== connectionRevision || !Array.isArray(names) || !names.every(name => validText(name, 250))) {
+      throw new Error("Invalid issue trackers.");
+    }
+    return { names };
+  }
   if (type === "state") {
     const state = await observeTimer(() => readState(endpoint), result => !!result.running);
     if (github) {
       const { actorId, projects, running, canDeleteRunning } = state;
       const canCreateProject = state.canCreateIssueProject ?? state.canCreateProject;
-      return { actorId, projects: projects.map(({ id, name }) => ({ id, name })), running: running && { projectId: running.projectId ?? "__unassigned__", taskName: running.taskName, version: running.version }, canCreateProject, canDeleteRunning, endpoint, ...matchProject(state, repo) };
+      return { actorId, projects: projects.map(({ id, name }) => ({ id, name })), running: running && { projectId: running.projectId ?? "__unassigned__", taskName: running.taskName, version: running.version }, canCreateProject, canDeleteRunning, endpoint, ...(state.canReadIssueTrackers && { canReadIssueTrackers: true }), ...matchProject(state, repo) };
     }
     const key = toolbarPreferenceKey(endpoint, state.actorId);
     const saved = (await chrome.storage.local.get(key))[key];

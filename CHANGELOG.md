@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. See [commit
 
 ## Unreleased
 
+* Show active teammates beside the GitHub issue timer on supported sites.
+
 * Refresh the toolbar and open popup when the connected website signals a timer change.
 
 * Star tasks and start or switch to favorites or the last completed task from the popup on sites with shared shortcuts.
